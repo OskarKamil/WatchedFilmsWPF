@@ -1,6 +1,8 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
 using WatchedFilmsTracker.Source.Models;
+using WatchedFilmsTracker.Source.Statistics;
 
 namespace WatchedFilmsTracker.Source.Persistence.Json;
 
@@ -11,10 +13,13 @@ internal static class MetadataStore
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
-        WriteIndented = true,
+        WriteIndented = true
     };
 
-    public static string GetSidecarPath(string csvPath) => Path.ChangeExtension(csvPath, ".metadata.json");
+    public static string GetSidecarPath(string csvPath)
+    {
+        return Path.ChangeExtension(csvPath, ".metadata.json");
+    }
 
     public static Metadata Load(string csvPath)
     {
@@ -26,22 +31,25 @@ internal static class MetadataStore
         try
         {
             Metadata metadata = JsonSerializer.Deserialize<Metadata>(File.ReadAllText(path), JsonOptions)
-                ?? throw new JsonException("Expected a metadata object.");
+                                ?? throw new JsonException("Expected a metadata object.");
             metadata.SidecarPath = path;
             metadata.StoreInJson = true;
-            metadata.CollectionType = string.IsNullOrWhiteSpace(metadata.CollectionType) ? "Other" : metadata.CollectionType;
-            metadata.Statistics ??= new();
-            metadata.RecentlyDeletedStatistics = new((metadata.RecentlyDeletedStatistics ?? new())
+            metadata.CollectionType =
+                string.IsNullOrWhiteSpace(metadata.CollectionType) ? "Other" : metadata.CollectionType;
+            metadata.Statistics ??= new ObservableCollection<StatisticDefinition>();
+            metadata.RecentlyDeletedStatistics = new ObservableCollection<DeletedStatistic>(
+                (metadata.RecentlyDeletedStatistics ?? new ObservableCollection<DeletedStatistic>())
                 .Where(entry => entry?.Definition != null)
                 .OrderByDescending(entry => entry.DeletedAt)
                 .Take(10));
-            metadata.StatisticsSettings ??= new();
+            metadata.StatisticsSettings ??= new StatisticsSettings();
             // A hand-edited null entry is not a runnable statistic.
             for (int index = metadata.Statistics.Count - 1; index >= 0; index--)
                 if (metadata.Statistics[index] is null)
                     metadata.Statistics.RemoveAt(index);
             if (metadata.SchemaVersion > Metadata.CurrentSchemaVersion)
-                metadata.LoadError = $"Companion schema {metadata.SchemaVersion} is newer than supported schema {Metadata.CurrentSchemaVersion}. Unrecognized properties will be preserved.";
+                metadata.LoadError =
+                    $"Companion schema {metadata.SchemaVersion} is newer than supported schema {Metadata.CurrentSchemaVersion}. Unrecognized properties will be preserved.";
             return metadata;
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
@@ -66,7 +74,7 @@ internal static class MetadataStore
         try
         {
             File.WriteAllText(temporaryPath, json);
-            File.Move(temporaryPath, metadata.SidecarPath, overwrite: true);
+            File.Move(temporaryPath, metadata.SidecarPath, true);
             metadata.LoadError = string.Empty;
         }
         finally

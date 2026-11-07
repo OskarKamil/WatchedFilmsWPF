@@ -11,8 +11,7 @@ public sealed class DeletedStatistic
     public DateTimeOffset DeletedAt { get; set; } = DateTimeOffset.Now;
     public int OriginalIndex { get; set; }
 
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
+    [JsonExtensionData] public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 
     [JsonIgnore]
     public string DisplayText

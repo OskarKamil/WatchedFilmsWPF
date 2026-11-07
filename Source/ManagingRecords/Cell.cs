@@ -1,80 +1,83 @@
 ﻿using System.ComponentModel;
+using System.Globalization;
 using static WatchedFilmsTracker.Source.ManagingRecords.CellDataType;
 
-namespace WatchedFilmsTracker.Source.ManagingRecords
+namespace WatchedFilmsTracker.Source.ManagingRecords;
+
+public sealed class Cell : INotifyPropertyChanged
 {
-    public class Cell : INotifyPropertyChanged
+    private bool _isValid;
+    private string _value = string.Empty;
+
+    public Cell(string value)
     {
-        public object ComparableValue
+        CellDataType = CellDataType.String;
+        Value = value;
+        Validate();
+    }
+
+    public Cell(string value, CellDataType datatype)
+    {
+        CellDataType = datatype;
+        Value = value;
+        Validate();
+    }
+
+    public object ComparableValue
+    {
+        get
         {
-            get
+            return CellDataType switch
             {
-                return DataType switch
-                {
-                    DataType.Number => int.TryParse(Value, out var number) ? number : Value,
-                    DataType.Date => DateTime.TryParseExact(Value, "dd/MM/yyyy", null, System.Globalization.DateTimeStyles.None, out var date) ? date : Value,
-                    _ => Value
-                };
+                Number => int.TryParse(Value, out var number) ? number : Value,
+                Date => DateTime.TryParseExact(Value, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None,
+                    out var date)
+                    ? date
+                    : Value,
+                _ => Value
+            };
+        }
+    }
+
+    public CellDataType CellDataType { get; set; }
+
+    public bool IsValid
+    {
+        get => _isValid;
+        private set
+        {
+            if (_isValid != value)
+            {
+                _isValid = value;
+                OnPropertyChanged(nameof(IsValid));
             }
         }
+    }
 
-        public DataType DataType { get; set; }
-
-        public bool IsValid
+    public string Value
+    {
+        get => _value;
+        set
         {
-            get => _isValid;
-            private set
+            if (_value != value)
             {
-                if (_isValid != value)
-                {
-                    _isValid = value;
-                    OnPropertyChanged(nameof(IsValid));
-                }
+                _value = value;
+                OnPropertyChanged(nameof(Value));
+                Validate();
             }
         }
+    }
 
-        public string Value
-        {
-            get => _value;
-            set
-            {
-                if (_value != value)
-                {
-                    _value = value;
-                    OnPropertyChanged(nameof(Value));
-                    Validate();
-                }
-            }
-        }
+    public event PropertyChangedEventHandler? PropertyChanged;
 
-        private bool _isValid;
-        private string _value = string.Empty;
+    private void OnPropertyChanged(string propertyName)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
 
-        public Cell(string value)
-        {
-            DataType = DataType.String;
-            Value = value;
-            Validate();
-        }
-
-        public Cell(string value, DataType datatype)
-        {
-            DataType = datatype;
-            Value = value;
-            Validate();
-        }
-
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        protected virtual void OnPropertyChanged(string propertyName)
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-        }
-
-        private void Validate()
-        {
-            //todo: implement validation logic based on DataType and set IsValid accordingly
-            // IsValid = FilmRecordPropertyValidator.Validate(Column.Header, Value);
-        }
+    private void Validate()
+    {
+        //todo: implement validation logic based on CellDataType and set IsValid accordingly
+        // IsValid = FilmRecordPropertyValidator.Validate(Column.Header, Value);
     }
 }

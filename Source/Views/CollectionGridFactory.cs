@@ -23,7 +23,7 @@ internal static class CollectionGridFactory
             AlternationCount = 4,
             SelectionUnit = DataGridSelectionUnit.CellOrRowHeader,
             HorizontalAlignment = HorizontalAlignment.Left,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Visible,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Visible
         };
         ScrollViewer.SetCanContentScroll(recordsGrid, true);
         ScrollViewer.SetVerticalScrollBarVisibility(recordsGrid, ScrollBarVisibility.Auto);

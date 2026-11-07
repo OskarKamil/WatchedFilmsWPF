@@ -9,6 +9,5 @@ public sealed class StatisticsSettings
     public bool LoadOnOpen { get; set; } = true;
     public bool AutoRefresh { get; set; }
 
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
+    [JsonExtensionData] public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }

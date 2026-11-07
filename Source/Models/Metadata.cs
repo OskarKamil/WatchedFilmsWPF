@@ -20,13 +20,11 @@ public sealed class Metadata
     public StatisticsSettings StatisticsSettings { get; set; } = new();
 
     // Preserve properties written by newer application versions when saving again.
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
+    [JsonExtensionData] public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 
-    [JsonIgnore]
-    public string LoadError { get; internal set; } = string.Empty;
-    [JsonIgnore]
-    public string SidecarPath { get; internal set; } = string.Empty;
-    [JsonIgnore]
-    public bool StoreInJson { get; set; }
+    [JsonIgnore] public string LoadError { get; internal set; } = string.Empty;
+
+    [JsonIgnore] public string SidecarPath { get; internal set; } = string.Empty;
+
+    [JsonIgnore] public bool StoreInJson { get; set; }
 }

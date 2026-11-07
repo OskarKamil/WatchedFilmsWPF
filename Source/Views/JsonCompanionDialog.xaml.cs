@@ -11,8 +11,6 @@ public partial class JsonCompanionDialog : Window
         Secondary
     }
 
-    public Choice Result { get; private set; } = Choice.Cancel;
-
     public JsonCompanionDialog(bool creatingNewCollection, string companionPath = "")
     {
         InitializeComponent();
@@ -22,19 +20,23 @@ public partial class JsonCompanionDialog : Window
         if (creatingNewCollection)
         {
             Title = "JSON for new collection";
-            DescriptionText.Text = "Create a JSON companion file for this collection? It stores collection metadata, statistics and refresh preferences. The JSON file will be created beside the CSV when you save the collection.";
+            DescriptionText.Text =
+                "Create a JSON companion file for this collection? It stores collection metadata, statistics and refresh preferences. The JSON file will be created beside the CSV when you save the collection.";
             PrimaryButton.Content = "Create JSON when saving";
             SecondaryButton.Content = "Use CSV only";
             PrimaryButton.IsDefault = true;
         }
         else
         {
-            DescriptionText.Text = "Turn off JSON storage for this collection. Choose whether to delete the existing companion file or keep it on disk. Your current statistics will remain available until you close the collection.";
+            DescriptionText.Text =
+                "Turn off JSON storage for this collection. Choose whether to delete the existing companion file or keep it on disk. Your current statistics will remain available until you close the collection.";
             PrimaryButton.Content = "Delete JSON file";
             SecondaryButton.Content = "Keep JSON file";
             SecondaryButton.IsDefault = true;
         }
     }
+
+    public Choice Result { get; private set; } = Choice.Cancel;
 
     private void PrimaryButton_Click(object sender, RoutedEventArgs e)
     {

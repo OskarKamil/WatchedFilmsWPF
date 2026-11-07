@@ -7,13 +7,13 @@ TV series use the application's `Series` collection type.
 
 Each collection has two examples:
 
-| Collection | Basic example (4 records) | Edge-case example (6 records) | Edge-case delimiter |
-| --- | --- | --- | --- |
-| Books | [books-basic.csv](books-basic.csv) | [books-edge-cases.csv](books-edge-cases.csv) | Tab |
-| Comics | [comics-basic.csv](comics-basic.csv) | [comics-edge-cases.csv](comics-edge-cases.csv) | Semicolon |
-| Films | [films-basic.csv](films-basic.csv) | [films-edge-cases.csv](films-edge-cases.csv) | Tab |
-| Games | [games-basic.csv](games-basic.csv) | [games-edge-cases.csv](games-edge-cases.csv) | Semicolon |
-| TV series | [tv-series-basic.csv](tv-series-basic.csv) | [tv-series-edge-cases.csv](tv-series-edge-cases.csv) | Pipe |
+| Collection | Basic example (4 records)                  | Edge-case example (6 records)                        | Edge-case delimiter |
+|------------|--------------------------------------------|------------------------------------------------------|---------------------|
+| Books      | [books-basic.csv](books-basic.csv)         | [books-edge-cases.csv](books-edge-cases.csv)         | Tab                 |
+| Comics     | [comics-basic.csv](comics-basic.csv)       | [comics-edge-cases.csv](comics-edge-cases.csv)       | Semicolon           |
+| Films      | [films-basic.csv](films-basic.csv)         | [films-edge-cases.csv](films-edge-cases.csv)         | Tab                 |
+| Games      | [games-basic.csv](games-basic.csv)         | [games-edge-cases.csv](games-edge-cases.csv)         | Semicolon           |
+| TV series  | [tv-series-basic.csv](tv-series-basic.csv) | [tv-series-edge-cases.csv](tv-series-edge-cases.csv) | Pipe                |
 
 All basic examples use commas. Files are UTF-8, use the application's default
 column headers exactly, and omit the generated `#` row-number column. Dates use

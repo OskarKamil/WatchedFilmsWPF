@@ -1,10 +1,14 @@
 Immediate (This update):
 - Add information, maybe in the credits or readme that changes are made with AI.
+- Search doesn't work and class says the class is never instantiated.
 - Hide debug buttons in release builds; show them only during development.
 - The side panel doesn't display delimiters and collection type names in full.
 - Search text box text is right-aligned. (resize windows to see)
 - Program update label in side panel is centered instead of left-aligned.
     - Maybe instead of having foldable panels, try tabs?
+- The # column should not be able to be removed.
+- When selecting multiple cells in DataGrid, and then switching focus to another element (search box for example), the unfocused selected cell colour are not very visible.
+- The statistics tables on side panel are scrollable and when mouse is on the table, it blocks scrolling the whole panel.
 
 Upcoming (Next update):
 - Add a confirmation dialogue before clearing all data.
@@ -27,7 +31,11 @@ Upcoming (Next update):
 	- Display it under File information in the sidebar.
 - Implement easier program update. It checks the GitHub for new version.
 	- Then it downloads it and replaces the current exe file.
+	- Research if the update pop up should display changelog, or only after successfully updating.
+	- Check current version and check new version. Produce a changelog between versions.
 - Add version update on the bottom status panel. Maybe an icon or something.
+- Check if Add Today's date is still working. Probably not.
+    - This should be a file setting, not global setting. This setting should have a dropdown menu, or a text box to select which column is the data and what date format it accepts.
 
 Future plans:
 - Let the mouse wheel change the year, date or rating in the selected cell.
@@ -40,3 +48,5 @@ Future plans:
 - Add controls to move records up or down and update their IDs.
 	- Keep IDs ordered by watch date; consider a button to rebuild them by date.
 	- For records with the same watch date, store a time to determine their order without displaying that time.
+- Make my own theme and style for displaying dialogue windows like About Window or windows with user interaction with options like yes, no, cancel.
+- Refactor logic for plugins. For example each file save should create a copy for the last 10 saves maybe?

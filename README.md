@@ -1,15 +1,20 @@
 # WatchedFilmsTracker
+
 | Name                | Version                      | Status        | Started | Language | Framework | Platforms | Type        |
 |---------------------|------------------------------|---------------|---------|----------|-----------|-----------|-------------|
 | WatchedFilmsTracker | v0.14 (stable), v0.15 (beta) | 🟢 Maintained | 2023    | C#       | WPF       | Windows   | Desktop GUI |
 
 ## About
 
-Watched Films Tracker is a comprehensive application designed to help film enthusiasts track and manage their watched films. With a user-friendly interface, it allows users to record, organise, and search through their film collection with ease. Whether you're keeping track of films you've watched, planning to watch, or compiling detailed statistics about your viewing habits, Watched Films Tracker is the perfect tool for any movie lover.
+Watched Films Tracker is a comprehensive application designed to help film enthusiasts track and manage their watched
+films. With a user-friendly interface, it allows users to record, organise, and search through their film collection
+with ease. Whether you're keeping track of films you've watched, planning to watch, or compiling detailed statistics
+about your viewing habits, Watched Films Tracker is the perfect tool for any movie lover.
 
 ## Features
 
-- **Film Information:** Store comprehensive details about each film, including English title, original title, type, release year, personal rating, watch date, and comments.
+- **Film Information:** Store comprehensive details about each film, including English title, original title, type,
+  release year, personal rating, watch date, and comments.
 - **CSV File Storage:** Data is stored in a CSV file, ensuring easy access and portability.
 - **Data Visualisation:** View film records in an intuitive table format.
 - **Statistics:** Access simple statistics such as average rating per film and films watched per day or week.
@@ -17,7 +22,9 @@ Watched Films Tracker is a comprehensive application designed to help film enthu
 - **Search:** Utilise the search bar to effortlessly find a film by title, release year, or any other film detail.
 - **Portability:** Store your list of films within the program folder, making the application a portable choice.
 
-Collection metadata and saved SQL statistics use a JSON companion file. See [collection files and statistics](docs/architecture.md) for the format, refresh settings, and project responsibilities.
+Collection metadata and saved SQL statistics use a JSON companion file.
+See [collection files and statistics](docs/architecture.md) for the format, refresh settings, and project
+responsibilities.
 
 See [repository files and verification](docs/repository.md) for what belongs in Git and how to run the developer checks.
 
@@ -29,7 +36,8 @@ Screenshot 1: Main window showing the table of films and side menu
 
 ![Main page WIP](docs/screenshots/0.15-outtake6.png)
 
-Screenshot 2: Main window showing the table of films and side menu. With added tabs of opened files and more settings in the side menu
+Screenshot 2: Main window showing the table of films and side menu. With added tabs of opened files and more settings in
+the side menu
 
 ## Requirements
 
@@ -40,15 +48,24 @@ Screenshot 2: Main window showing the table of films and side menu. With added t
 
 ## Limitations
 
-Currently, the application only allows reading text and CSV files with the specific number of columns: English title, original title, type, release year, personal rating, watch date, and comments. The application will not work with files that have a different number of columns or a different column order. If the file has more columns, the application will ignore columns not included in the specifications, which will lead to data loss. Work is ongoing to allow more flexibility in the file reading process. In the upcoming releases, the application will be able to read files with any number of columns and any column order, and it will let users edit the columns in the program interface. Users will be able to delete, add, or remove columns from the file.
+Currently, the application only allows reading text and CSV files with the specific number of columns: English title,
+original title, type, release year, personal rating, watch date, and comments. The application will not work with files
+that have a different number of columns or a different column order. If the file has more columns, the application will
+ignore columns not included in the specifications, which will lead to data loss. Work is ongoing to allow more
+flexibility in the file reading process. In the upcoming releases, the application will be able to read files with any
+number of columns and any column order, and it will let users edit the columns in the program interface. Users will be
+able to delete, add, or remove columns from the file.
 
 ## Usage
+
 ### 1. Clone Code and Run in Visual Studio
 
 Clone the repository from GitHub:
+
 ```
 git clone https://github.com/OskarKamil/WatchedFilmsWPF.git
 ```
+
 - Open the cloned repository in Visual Studio.
 - Build and run the project within Visual Studio.
 
@@ -59,7 +76,8 @@ git clone https://github.com/OskarKamil/WatchedFilmsWPF.git
 - Download the archive file.
 - Extract the contents of the archive using a tool like 7-Zip.
 - Open the extracted folder.
-- Run the executable file (.exe). Note that you may need the .NET redistributable installed, but it is usually included by default on recent Windows systems.
+- Run the executable file (.exe). Note that you may need the .NET redistributable installed, but it is usually included
+  by default on recent Windows systems.
 
 ### 3. Updating the Application
 
@@ -71,8 +89,10 @@ git clone https://github.com/OskarKamil/WatchedFilmsWPF.git
 
 ## Contributing
 
-Contributions are welcome! If you would like to contribute to this project, please fork the repository and submit a pull request.
+Contributions are welcome! If you would like to contribute to this project, please fork the repository and submit a pull
+request.
 
 ## License
 
-This project is open source under the [MIT Licence](https://opensource.org/licenses/MIT). Feel free to use, modify, and distribute this code as you see fit.
+This project is open source under the [MIT Licence](https://opensource.org/licenses/MIT). Feel free to use, modify, and
+distribute this code as you see fit.

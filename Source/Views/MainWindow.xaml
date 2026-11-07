@@ -1,4 +1,4 @@
-﻿<Window x:Class="WatchedFilmsTracker.MainWindow"
+﻿<Window x:Class="WatchedFilmsTracker.Source.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:converters="clr-namespace:WatchedFilmsTracker.Source.Converters"
@@ -24,7 +24,7 @@
                         <TextBlock Text="{Binding DataGridTextColumn.Header}"
                                    FontWeight="Bold" />
                         <TextBlock Text=" (" />
-                        <TextBlock Text="{Binding DataType}"
+                        <TextBlock Text="{Binding CellDataType}"
                                    FontStyle="Italic" />
                         <TextBlock Text=")" />
                     </WrapPanel>
@@ -40,7 +40,7 @@
                                 <RadioButton.IsChecked>
                                     <MultiBinding Converter="{StaticResource DataTypeComparisonConverter}"
                                                   Mode="OneWay">
-                                        <Binding Path="DataContext.SelectedDataType"
+                                        <Binding Path="DataContext.SelectedCellDataType"
                                                  RelativeSource="{RelativeSource AncestorType=StackPanel}" />
                                         <Binding Path="." />
                                     </MultiBinding>
@@ -50,8 +50,9 @@
                                         <Style.Triggers>
                                             <DataTrigger Value="True">
                                                 <DataTrigger.Binding>
-                                                    <MultiBinding Converter="{StaticResource DataTypeComparisonConverter}">
-                                                        <Binding Path="DataContext.DataType"
+                                                    <MultiBinding
+                                                        Converter="{StaticResource DataTypeComparisonConverter}">
+                                                        <Binding Path="DataContext.CellDataType"
                                                                  RelativeSource="{RelativeSource AncestorType=StackPanel}" />
                                                         <Binding Path="." />
                                                     </MultiBinding>
@@ -164,7 +165,8 @@
                                             </Image>
                                             <TextBlock x:Name="TextBlockCurrentFileCollectionType" Grid.Column="1"
                                                        Text="Other"
-                                                       Margin="3,0,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                                       Margin="3,0,0,0" TextTrimming="CharacterEllipsis"
+                                                       TextWrapping="NoWrap"
                                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                                        HorizontalAlignment="Left"
                                                        VerticalAlignment="Center" />
@@ -224,7 +226,8 @@
                                                     <RadioButton x:Name="JsonForNewFilesNoRadioButton" Content="No"
                                                                  GroupName="JsonForNewFiles" Margin="0,0,14,0"
                                                                  Click="JsonForNewFilesPreference_Click" />
-                                                    <RadioButton x:Name="JsonForNewFilesAskRadioButton" Content="Ask each time"
+                                                    <RadioButton x:Name="JsonForNewFilesAskRadioButton"
+                                                                 Content="Ask each time"
                                                                  GroupName="JsonForNewFiles"
                                                                  Click="JsonForNewFilesPreference_Click" />
                                                 </WrapPanel>
@@ -280,8 +283,6 @@
                                                Margin="0,0,5,0"
                                                VerticalAlignment="Center"
                                                HorizontalAlignment="Center"
-                                               Grid.RowSpan="1"
-                                               Grid.ColumnSpan="1"
                                                Visibility="Collapsed" />
                                         <TextBlock x:Name="SettingsUpdateBlock"
                                                    Text="Program update"
@@ -295,7 +296,6 @@
                                             HorizontalAlignment="Right"
                                             Click="ManualCheckForUpdate"
                                             Grid.Column="1" Margin="6,0,0,0"
-                                            Grid.ColumnSpan="1"
                                             Grid.RowSpan="1" />
                                 </Grid>
                             </StackPanel>
@@ -320,14 +320,24 @@
                                     </ItemsControl.ItemsPanel>
                                 </ItemsControl>
                                 <Button Click="DEBUG_PrintColumnTypes"
-                                        Background="#FF37DDDD"><TextBlock Text="DEBUG print columns and data types" /></Button>
+                                        Background="#FF37DDDD">
+                                    <TextBlock Text="DEBUG print columns and data types" />
+                                </Button>
                                 <Button Click="DEBUG_MakeAllColumnsText"
-                                        Background="#FF37DDDD">DEBUG make all columns text</Button>
+                                        Background="#FF37DDDD">
+                                    DEBUG make all columns text
+                                </Button>
                                 <Button Click="DEBUG_PrintCellsDataTypes"
-                                        Background="#FF37DDDD">DEBUG print cells data types</Button>
+                                        Background="#FF37DDDD">
+                                    DEBUG print cells data types
+                                </Button>
                                 <Button Click="ApplyChangesClick">Apply changes</Button>
-                                <Button Background="#FFDD37DD"><TextBlock Text="NOT WORKING Apply z-index of columns" /></Button>
-                                <Button Background="#FFDD37DD"><TextBlock Text="NOT WORKING Apply order of columns" /></Button>
+                                <Button Background="#FFDD37DD">
+                                    <TextBlock Text="NOT WORKING Apply z-index of columns" />
+                                </Button>
+                                <Button Background="#FFDD37DD">
+                                    <TextBlock Text="NOT WORKING Apply order of columns" />
+                                </Button>
                             </StackPanel>
                         </GroupBox>
                     </Expander>
@@ -667,8 +677,12 @@
                                                 <Style.Triggers>
                                                     <MultiDataTrigger>
                                                         <MultiDataTrigger.Conditions>
-                                                            <Condition Binding="{Binding Text, ElementName=searchTextBox}" Value="" />
-                                                            <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=searchTextBox}" Value="False" />
+                                                            <Condition
+                                                                Binding="{Binding Text, ElementName=searchTextBox}"
+                                                                Value="" />
+                                                            <Condition
+                                                                Binding="{Binding IsKeyboardFocusWithin, ElementName=searchTextBox}"
+                                                                Value="False" />
                                                         </MultiDataTrigger.Conditions>
                                                         <Setter Property="Visibility" Value="Visible" />
                                                     </MultiDataTrigger>
@@ -698,8 +712,7 @@
                           MaxWidth="{Binding Width, ElementName=groupBoxQuickActions}"
                           Margin="0,0,0,30">
                     <GroupBox.Header>Collection data</GroupBox.Header>
-                    <TabControl x:Name="TabControlMainWindow">
-                    </TabControl>
+                    <TabControl x:Name="TabControlMainWindow" />
                 </GroupBox>
             </DockPanel>
         </DockPanel>
@@ -726,7 +739,7 @@
                            Visibility="Collapsed"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
-                           Margin="0,0,5,0"></TextBlock>
+                           Margin="0,0,5,0" />
             </StackPanel>
             <Label x:Name="LabelAuthor"
                    DockPanel.Dock="Right"

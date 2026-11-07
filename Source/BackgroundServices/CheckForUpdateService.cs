@@ -1,63 +1,66 @@
-﻿using Octokit;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.RegularExpressions;
+using Octokit;
 
-namespace WatchedFilmsTracker.Source.BackgroundServices
+namespace WatchedFilmsTracker.Source.BackgroundServices;
+
+internal class CheckForUpdateService
 {
-    internal class CheckForUpdateService
+    public enum UpdateStatusCheck
     {
-        public static Version NewVersion { get; set; }
+        NoUpdate,
+        UpdateAvailable,
+        ErrorChecking
+    }
 
-        public static UpdateStatusCheck updateStatus { get; set; }
+    public static Version NewVersion { get; set; }
 
-        public enum UpdateStatusCheck
+    public static UpdateStatusCheck updateStatus { get; set; }
+
+    public static async Task<UpdateStatusCheck> IsNewerVersionOnGitHubAsync()
+    {
+        var client = new GitHubClient(new ProductHeaderValue("WatchedFilmsWPF"));
+        try
         {
-            NoUpdate, UpdateAvailable, ErrorChecking
-        }
+            string versionRegexPattern = @"\b\d+(\.\d+){1,3}\b$";
 
-        public static async Task<UpdateStatusCheck> IsNewerVersionOnGitHubAsync()
-        {
-            var client = new GitHubClient(new ProductHeaderValue("WatchedFilmsWPF"));
-            try
+            var releaseOnGitHub = await client.Repository.Release.GetLatest("OskarKamil", "WatchedFilmsWPF");
+            Debug.WriteLine($"Latest GitHub release: {releaseOnGitHub.TagName} - {releaseOnGitHub.Name}");
+
+            if (!string.IsNullOrEmpty(releaseOnGitHub.TagName))
             {
-                string versionRegexPattern = @"\b\d+(\.\d+){1,3}\b$";
+                Match localMatch = Regex.Match(ProgramInformation.VERSION, versionRegexPattern);
+                Match githubMatch = Regex.Match(releaseOnGitHub.TagName, versionRegexPattern);
 
-                var releaseOnGitHub = await client.Repository.Release.GetLatest("OskarKamil", "WatchedFilmsWPF");
-                Debug.WriteLine($"Latest GitHub release: {releaseOnGitHub.TagName} - {releaseOnGitHub.Name}");
-
-                if (!string.IsNullOrEmpty(releaseOnGitHub.TagName))
+                if (localMatch.Success && githubMatch.Success)
                 {
-                    Match localMatch = Regex.Match(ProgramInformation.VERSION, versionRegexPattern);
-                    Match githubMatch = Regex.Match(releaseOnGitHub.TagName, versionRegexPattern);
+                    Version localVersion = Version.Parse(localMatch.Value);
+                    Version githubVersion = Version.Parse(githubMatch.Value);
 
-                    if (localMatch.Success && githubMatch.Success)
+                    Debug.WriteLine($"Local version: {localVersion}\nGitHub version: {githubVersion}");
+
+                    if (githubVersion.CompareTo(localVersion) == 1)
                     {
-                        Version localVersion = Version.Parse(localMatch.Value);
-                        Version githubVersion = Version.Parse(githubMatch.Value);
-
-                        Debug.WriteLine($"Local version: {localVersion}\nGitHub version: {githubVersion}");
-
-                        if (githubVersion.CompareTo(localVersion) == 1)
-                        {
-                            Debug.WriteLine($"Update is available.");
-                            updateStatus = UpdateStatusCheck.UpdateAvailable;
-                            NewVersion = githubVersion;
-                        }
-                        else
-                        {
-                            Debug.WriteLine($"Update not available.");
-                            updateStatus = UpdateStatusCheck.NoUpdate;
-                        }
-                        return updateStatus;
+                        Debug.WriteLine("Update is available.");
+                        updateStatus = UpdateStatusCheck.UpdateAvailable;
+                        NewVersion = githubVersion;
                     }
+                    else
+                    {
+                        Debug.WriteLine("Update not available.");
+                        updateStatus = UpdateStatusCheck.NoUpdate;
+                    }
+
+                    return updateStatus;
                 }
-                throw new Exception("Latest release name is null");
             }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"An error occured while checking for the latest relaese: {ex.Message}");
-                return UpdateStatusCheck.ErrorChecking;
-            }
+
+            throw new Exception("Latest release name is null");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"An error occured while checking for the latest relaese: {ex.Message}");
+            return UpdateStatusCheck.ErrorChecking;
         }
     }
 }

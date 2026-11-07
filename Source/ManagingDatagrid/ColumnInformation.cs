@@ -1,78 +1,78 @@
 ﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Controls;
-using WatchedFilmsTracker.Source.DataGridHelpers;
-using static WatchedFilmsTracker.Source.ManagingRecords.CellDataType;
+using WatchedFilmsTracker.Source.ManagingRecords;
 
-namespace WatchedFilmsTracker.Source.ManagingDatagrid
+namespace WatchedFilmsTracker.Source.ManagingDataGrid;
+
+public class ColumnInformation : INotifyPropertyChanged
 {
-    public class ColumnInformation : INotifyPropertyChanged
+    private CellDataType _cellDataType;
+    private DataGridTextColumn _dataGridTextColumn;
+    private CellDataType _selectedCellDataType;
+
+    public ColumnInformation(DataGridTextColumn dataGridTextColumn, CellDataType cellDataType,
+        DataGridManager dataGridManager)
     {
-        public DataGridManager DataGridManager { get; }
+        DataGridTextColumn = dataGridTextColumn;
+        _cellDataType = cellDataType;
+        SelectedCellDataType = cellDataType;
+        DataGridManager = dataGridManager;
+        UniqueId = Guid.NewGuid();
+    }
 
-        public DataGridTextColumn DataGridTextColumn
+    public DataGridManager DataGridManager { get; }
+
+    public DataGridTextColumn DataGridTextColumn
+    {
+        get => _dataGridTextColumn;
+        set
         {
-            get => _dataGridTextColumn;
-            set
+            _dataGridTextColumn = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public CellDataType CellDataType
+    {
+        get => _cellDataType;
+        set
+        {
+            if (_cellDataType != value)
             {
-                _dataGridTextColumn = value;
-                OnPropertyChanged(nameof(DataGridTextColumn));
+                _cellDataType = value;
+                SelectedCellDataType = _cellDataType;
+                OnPropertyChanged();
             }
         }
+    }
 
-        public DataType DataType
+    public string DisplayText => $"{DataGridTextColumn.Header} - {CellDataType}";
+
+    public CellDataType SelectedCellDataType
+    {
+        get => _selectedCellDataType;
+        set
         {
-            get => _dataType;
-            set
+            if (_selectedCellDataType != value)
             {
-                if (_dataType != value)
-                {
-                    _dataType = value;
-                    SelectedDataType = _dataType;
-                    OnPropertyChanged(nameof(DataType));
-                }
+                _selectedCellDataType = value;
+                OnPropertyChanged();
             }
         }
+    }
 
-        public String DisplayText => $"{DataGridTextColumn.Header} - {DataType}";
+    public Guid UniqueId { get; }
 
-        public DataType SelectedDataType
-        {
-            get => _selectedDataType;
-            set
-            {
-                if (_selectedDataType != value)
-                {
-                    _selectedDataType = value;
-                    OnPropertyChanged(nameof(SelectedDataType));
-                }
-            }
-        }
+    public event PropertyChangedEventHandler? PropertyChanged;
 
-        public Guid UniqueId { get; }
-        private DataGridTextColumn _dataGridTextColumn;
-        private DataType _dataType;
-        private DataType _selectedDataType;
+    public virtual void OnPropertyChanged([CallerMemberName] string propertyName = null)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
 
-        public ColumnInformation(DataGridTextColumn dataGridTextColumn, DataType dataType, DataGridManager dataGridManager)
-        {
-            DataGridTextColumn = dataGridTextColumn;
-            _dataType = dataType;
-            SelectedDataType = dataType;
-            DataGridManager = dataGridManager;
-            UniqueId = Guid.NewGuid();
-        }
-
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        public virtual void OnPropertyChanged([CallerMemberName] string propertyName = null)
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-        }
-
-        public override string ToString()
-        {
-            return $"{DataGridTextColumn.Header} - {DataType}";
-        }
+    public override string ToString()
+    {
+        return $"{DataGridTextColumn.Header} - {CellDataType}";
     }
 }

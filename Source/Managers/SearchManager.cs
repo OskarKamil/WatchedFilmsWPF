@@ -1,62 +1,59 @@
 ﻿using System.Collections.ObjectModel;
 using System.Reflection;
 using System.Windows.Controls;
-using WatchedFilmsTracker.Source.ManagingFilmsFile;
 using WatchedFilmsTracker.Source.ManagingRecords;
 
-namespace WatchedFilmsTracker.Source.Managers
+namespace WatchedFilmsTracker.Source.Managers;
+
+internal class SearchManager
 {
-    internal class SearchManager
+    private readonly CollectionFile collectionFile;
+    private readonly string defaultSearchText;
+    private readonly DataGrid filmsGrid;
+    private readonly TextBox searchTextBox;
+
+    public SearchManager(CollectionFile fileManager, TextBox searchTextBox, DataGrid filmsGrid)
     {
-        private string defaultSearchText;
-        private DataGrid filmsGrid;
-        private TextBox searchTextBox;
-        private CollectionFile WorkingTextFile;
+        collectionFile = fileManager;
+        this.searchTextBox = searchTextBox;
+        this.filmsGrid = filmsGrid;
+        defaultSearchText = searchTextBox.Text;
 
-        public SearchManager(CollectionFile fileManager, TextBox searchTextBox, DataGrid filmsGrid)
+        collectionFile.ContentChanged += CollectionFileContentChanged;
+    }
+
+    public void SearchFilms()
+    {
+        string searchPhrase = searchTextBox.Text.Trim();
+
+        if (string.IsNullOrEmpty(searchPhrase) || searchTextBox.Text == defaultSearchText)
         {
-            this.WorkingTextFile = fileManager;
-            this.searchTextBox = searchTextBox;
-            this.filmsGrid = filmsGrid;
-            defaultSearchText = searchTextBox.Text;
-
-            this.WorkingTextFile.ContentChanged += WorkingTextFile_ContentChanged;
+            filmsGrid.ItemsSource = collectionFile.GetObservableCollectionOfRecords();
+            return;
         }
 
-        public void SearchFilms()
-        {
-            string searchPhrase = searchTextBox.Text.Trim();
+        var filteredList = new ObservableCollection<RecordModel>();
 
-            if (string.IsNullOrEmpty(searchPhrase) || searchTextBox.Text == defaultSearchText)
+        foreach (var filmRecord in collectionFile.GetObservableCollectionOfRecords())
+        {
+            var properties = filmRecord.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance);
+            bool marchFound = properties.Any(property =>
             {
-                filmsGrid.ItemsSource = WorkingTextFile.GetObservableCollectionOfRecords();
-                return;
-            }
+                var value = property.GetValue(filmRecord);
 
-            var filteredList = new ObservableCollection<RecordModel>();
-
-            foreach (var filmRecord in WorkingTextFile.GetObservableCollectionOfRecords())
-            {
-                var properties = filmRecord.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance);
-                bool marchFound = properties.Any(property =>
-                {
-                    var value = property.GetValue(filmRecord);
-                    if (property.Name == "WatchDate") // ignored search columns
-                        return false;
-                    return value != null && value.ToString().ToLowerInvariant().Contains(searchPhrase.ToLowerInvariant());
-                });
-                if (marchFound)
-                {
-                    filteredList.Add(filmRecord);
-                }
-            }
-
-            filmsGrid.ItemsSource = filteredList;
+                //todo maybe don't ignore?
+                if (property.Name == "WatchDate") // ignored search columns
+                    return false;
+                return value != null && value.ToString()!.ToLowerInvariant().Contains(searchPhrase.ToLowerInvariant());
+            });
+            if (marchFound) filteredList.Add(filmRecord);
         }
 
-        private void WorkingTextFile_ContentChanged(object? sender, EventArgs e)
-        {
-            SearchFilms();
-        }
+        filmsGrid.ItemsSource = filteredList;
+    }
+
+    private void CollectionFileContentChanged(object? sender, EventArgs e)
+    {
+        SearchFilms();
     }
 }

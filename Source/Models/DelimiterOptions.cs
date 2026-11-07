@@ -10,8 +10,11 @@ public static class DelimiterOptions
         new DelimiterOption("Tab", "\t"),
         new DelimiterOption("Comma (,)", ","),
         new DelimiterOption("Semicolon (;)", ";"),
-        new DelimiterOption("Pipe (|)", "|"),
+        new DelimiterOption("Pipe (|)", "|")
     });
 
-    public static bool IsSupported(string? delimiter) => All.Any(option => option.Value == delimiter);
+    public static bool IsSupported(string? delimiter)
+    {
+        return All.Any(option => option.Value == delimiter);
+    }
 }

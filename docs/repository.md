@@ -1,6 +1,7 @@
 # Repository files and verification
 
-Git should store the files needed to build, understand, test and publish the application. It should exclude generated output, local preferences, credentials and personal collection data.
+Git should store the files needed to build, understand, test and publish the application. It should exclude generated
+output, local preferences, credentials and personal collection data.
 
 ## Folders added by the refactor
 
@@ -17,7 +18,10 @@ Git should store the files needed to build, understand, test and publish the app
 | `docs/screenshots`                              | README images, historical screenshots and outtakes                                                                                                              | Yes           |
 | `artifacts`                                     | Generated preview images or local validation output                                                                                                             | No            |
 
-`Verification` is not part of the application's normal startup. Its PowerShell scripts exercise datasource queries, delimiter round-trips, metadata lifecycle, refresh behaviour and actual WPF controls. They fail with an error when an assertion fails. The preview script renders controls offscreen for layout inspection. See [architecture.md](architecture.md#verification) for the check commands.
+`Verification` is not part of the application's normal startup. Its PowerShell scripts exercise datasource queries,
+delimiter round-trips, metadata lifecycle, refresh behaviour and actual WPF controls. They fail with an error when an
+assertion fails. The preview script renders controls offscreen for layout inspection.
+See [architecture.md](architecture.md#verification) for the check commands.
 
 After building, optionally generate local preview images:
 
@@ -25,7 +29,8 @@ After building, optionally generate local preview images:
 pwsh -NoProfile -STA -File Verification/RenderStatisticsPreview.ps1
 ```
 
-Images go to the ignored `artifacts/previews` directory. Override the destination with `-OutputDirectory` if needed. Commit the script, not its generated images.
+Images go to the ignored `artifacts/previews` directory. Override the destination with `-OutputDirectory` if needed.
+Commit the script, not its generated images.
 
 ## Project and application files
 
@@ -42,8 +47,15 @@ Images go to the ignored `artifacts/previews` directory. Override the destinatio
 | `settings.conf`, root `MyFilms.csv`, `MyData`, root `*.metadata.json` | Exclude: local program preferences and working collection data.                                                                        |
 | `Assets`, `Verification/Fixtures`, `docs/screenshots`                 | Keep: application resources, intentional test/example data and documentation images.                                                   |
 
-Other publish profiles remain ignored until reviewed. Do not add profiles containing passwords, tokens, private server paths or account identifiers. The `.pubxml.user` companion is not shareable. The shared folder profile is explicitly allowed through `.gitignore`.
+Other publish profiles remain ignored until reviewed. Do not add profiles containing passwords, tokens, private server
+paths or account identifiers. The `.pubxml.user` companion is not shareable. The shared folder profile is explicitly
+allowed through `.gitignore`.
 
-Do not ignore all CSV or JSON files: intentional fixtures and example metadata can belong in the repository. The rules target runtime data locations instead.
+Do not ignore all CSV or JSON files: intentional fixtures and example metadata can belong in the repository. The rules
+target runtime data locations instead.
 
-Adding a pattern to `.gitignore` does not stop tracking an existing file. For an already tracked local file, use `git rm --cached -- path` to remove it from the index while retaining its local copy. This does not erase older commits. See the [Git ignore documentation](https://git-scm.com/docs/gitignore) and Microsoft's [publish-profile documentation](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/visual-studio-publish-profiles) for the underlying behaviour.
+Adding a pattern to `.gitignore` does not stop tracking an existing file. For an already tracked local file, use
+`git rm --cached -- path` to remove it from the index while retaining its local copy. This does not erase older commits.
+See the [Git ignore documentation](https://git-scm.com/docs/gitignore) and
+Microsoft's [publish-profile documentation](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/visual-studio-publish-profiles)
+for the underlying behaviour.

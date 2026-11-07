@@ -80,13 +80,19 @@ internal sealed class CsvReader
                         field.Append('"');
                     }
                     else
+                    {
                         quoted = false;
+                    }
                 }
                 else
+                {
                     field.Append(character);
+                }
             }
             else if (character == '"' && field.Length == 0)
+            {
                 quoted = true;
+            }
             else if (character == delimiter)
             {
                 fields.Add(field.ToString());
@@ -98,12 +104,14 @@ internal sealed class CsvReader
                     reader.Read();
                 fields.Add(field.ToString());
                 yield return fields;
-                fields = new();
+                fields = new List<string>();
                 field.Clear();
                 hasContent = false;
             }
             else
+            {
                 field.Append(character);
+            }
         }
 
         if (quoted)

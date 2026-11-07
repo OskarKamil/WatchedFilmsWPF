@@ -5,8 +5,6 @@ public class MainWindowViewModel : INotifyPropertyChanged
 {
     private int _totalFilmsWatched;
 
-    public event PropertyChangedEventHandler? PropertyChanged;
-
     public string ProgramVersion => ProgramInformation.VERSION;
     public string ProgramName => ProgramInformation.PROGRAM_NAME;
     public string ProgramCopyright => ProgramInformation.COPYRIGHT;
@@ -23,6 +21,8 @@ public class MainWindowViewModel : INotifyPropertyChanged
             }
         }
     }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     protected virtual void OnPropertyChanged(string propertyName)
     {
