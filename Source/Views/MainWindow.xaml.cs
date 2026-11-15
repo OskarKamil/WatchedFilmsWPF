@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -8,17 +9,18 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
 using WatchedFilmsTracker.Source.BackgroundServices;
-using WatchedFilmsTracker.Source.Buttons;
 using WatchedFilmsTracker.Source.Managers;
 using WatchedFilmsTracker.Source.ManagingDataGrid;
 using WatchedFilmsTracker.Source.ManagingRecords;
 using WatchedFilmsTracker.Source.Models;
+using WatchedFilmsTracker.Source.ViewModels;
 using static WatchedFilmsTracker.Source.BackgroundServices.CheckForUpdateService;
 
 namespace WatchedFilmsTracker.Source.Views;
 
 public partial class MainWindow : Window
 {
+    private readonly HashSet<CollectionFile> _observedCollections = new();
     private readonly MainWindowViewModel _viewModel;
     private bool _isApplyingSettings = true;
     private bool _isCheckingForExit;
@@ -33,32 +35,6 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
 
         Closing += MainWindow_Closing; // override closing window
-
-        //BUTTON MANAGER
-        ButtonManager.AlwaysActiveButtons.Add(buttonOpenFile);
-        ButtonManager.AlwaysActiveButtons.Add(buttonAbout);
-        ButtonManager.AlwaysActiveButtons.Add(ButtonNewFile);
-        ButtonManager.AlwaysActiveButtons.Add(buttonOpenLocally);
-        ButtonManager.AlwaysActiveButtons.Add(buttonOpenLocalFolder);
-
-        ButtonManager.UnsavedChangeButtons.Add(buttonSave);
-        ButtonManager.UnsavedChangeButtons.Add(buttonRevertChanges);
-
-        ButtonManager.OpenedFileButtons.Add(buttonAddRecord);
-        ButtonManager.OpenedFileButtons.Add(buttonAddColumn);
-        ButtonManager.OpenedFileButtons.Add(buttonSaveAs);
-        ButtonManager.OpenedFileButtons.Add(ButtonCurrentFileCollectionType);
-
-        ButtonManager.AtLeastOneRecordButtons.Add(buttonSelectLast);
-        ButtonManager.AtLeastOneRecordButtons.Add(buttonClearAll);
-
-        ButtonManager.SelectedCellsButtons.Add(buttonDeleteFilmRecord);
-        ButtonManager.SelectedCellsButtons.Add(buttoRemoveColumn);
-        ButtonManager.SelectedCellsButtons.Add(buttoRenameColumn);
-
-        ButtonManager.FileExistsOnDiskButtons.Add(buttonOpenContainingFolder);
-
-        ButtonManager.FileIsNotInLocalMyDataDirectoryButtons.Add(buttonSaveLocally);
 
         NewFileActionPrepareContextMenu();
         CurrentlyOpenedFilePrepareContextMenu();
@@ -89,15 +65,8 @@ public partial class MainWindow : Window
             UpdateCurrentCollectionUi();
         };
 
-        OpenedFilesManager.NewFileLoaded += (sender, e) =>
-        {
-            e.NewCollectionFile.ContentChanged += CollectionFileContentChanged;
-            e.NewCollectionFile.UnsavedChangesChanged += CollectionFileUnsavedChangesChanged;
-            e.NewCollectionFile.CommonCollectionTypeChanged += UpdateCommonCollectionElements;
-            e.NewCollectionFile.MetadataChanged += CollectionFileMetadataChanged;
-            e.NewCollectionFile.MetadataReplaced += CollectionFileMetadataChanged;
-            e.NewCollectionFile.FileSaved += CollectionFileFileSaved;
-        };
+        OpenedFilesManager.OpenedFiles.CollectionChanged += OpenedCollectionsChanged;
+        RefreshOpenedCollections();
 
         RestorePreviousSession();
         UpdateCurrentCollectionUi();
@@ -169,10 +138,23 @@ public partial class MainWindow : Window
     private void UpdateCurrentCollectionUi()
     {
         UpdateDataContextForCurrentlyOpenedTabWorkingTextFile();
-        UpdateButtons();
+        UpdateCollectionActions(GetCurrentlyOpenedTabWorkingTextFile());
         UpdateStageTitle();
         UpdateFileInformation();
         UpdateCommonCollectionElements(null, null);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        OpenedFilesManager.OpenedFiles.CollectionChanged -= OpenedCollectionsChanged;
+        foreach (CollectionFile collection in _observedCollections)
+            UnsubscribeFromCollection(collection);
+        _observedCollections.Clear();
+
+        if (ReferenceEquals(OpenedFilesManager.TabControl, TabControlMainWindow))
+            OpenedFilesManager.TabControl = null;
+
+        base.OnClosed(e);
     }
 
     public void UpdateStageTitle()
@@ -707,16 +689,76 @@ public partial class MainWindow : Window
     }
 
 
-    private void UpdateButtons()
+    private void OpenedCollectionsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        ButtonStateManager.UpdateAllButton(GetCurrentlyOpenedTabWorkingTextFile());
-        UpdateSaveAllButton();
+        RefreshOpenedCollections();
     }
 
-    private void UpdateSaveAllButton()
+    private void RefreshOpenedCollections()
     {
-        ButtonManager.SetButtonsState(new List<Button> { buttonSaveAll },
-            OpenedFilesManager.OpenedFiles.Any(file => file.HasUnsavedChanges));
+        foreach (CollectionFile collection in _observedCollections.Except(OpenedFilesManager.OpenedFiles).ToArray())
+        {
+            UnsubscribeFromCollection(collection);
+            _observedCollections.Remove(collection);
+        }
+
+        foreach (CollectionFile collection in OpenedFilesManager.OpenedFiles)
+        {
+            if (!_observedCollections.Add(collection))
+                continue;
+
+            collection.ContentChanged += CollectionFileContentChanged;
+            collection.UnsavedChangesChanged += CollectionFileUnsavedChangesChanged;
+            collection.CommonCollectionTypeChanged += UpdateCommonCollectionElements;
+            collection.MetadataChanged += CollectionFileMetadataChanged;
+            collection.MetadataReplaced += CollectionFileReloadedOrSaved;
+            collection.FileSaved += CollectionFileReloadedOrSaved;
+            collection.DataGrid.SelectedCellsChanged += CollectionGridSelectedCellsChanged;
+        }
+
+        _viewModel.CollectionActions = _viewModel.CollectionActions with
+        {
+            CanSaveAll = HasUnsavedCollections()
+        };
+    }
+
+    private void UnsubscribeFromCollection(CollectionFile collection)
+    {
+        collection.ContentChanged -= CollectionFileContentChanged;
+        collection.UnsavedChangesChanged -= CollectionFileUnsavedChangesChanged;
+        collection.CommonCollectionTypeChanged -= UpdateCommonCollectionElements;
+        collection.MetadataChanged -= CollectionFileMetadataChanged;
+        collection.MetadataReplaced -= CollectionFileReloadedOrSaved;
+        collection.FileSaved -= CollectionFileReloadedOrSaved;
+        collection.DataGrid.SelectedCellsChanged -= CollectionGridSelectedCellsChanged;
+    }
+
+    private void UpdateCollectionActions(CollectionFile? collection)
+    {
+        _viewModel.CollectionActions = _viewModel.CollectionActions with
+        {
+            HasOpenCollection = collection != null,
+            HasRecords = collection?.HasAtLeastOneRecord() == true,
+            HasSelectedCells = collection?.HasSelectedCells() == true,
+            HasUnsavedChanges = collection?.HasUnsavedChanges == true,
+            CanOpenContainingFolder = collection?.DoesExistOnDisk() == true,
+            CanSaveLocally = collection != null && !collection.DoesExistInLocalMyDataFolder()
+        };
+    }
+
+    private static bool HasUnsavedCollections()
+    {
+        return OpenedFilesManager.OpenedFiles.Any(collection => collection.HasUnsavedChanges);
+    }
+
+    private void CollectionGridSelectedCellsChanged(object? sender, SelectedCellsChangedEventArgs e)
+    {
+        CollectionFile? collection = GetCurrentlyOpenedTabWorkingTextFile();
+        if (collection != null && ReferenceEquals(sender, collection.DataGrid))
+            _viewModel.CollectionActions = _viewModel.CollectionActions with
+            {
+                HasSelectedCells = collection.HasSelectedCells()
+            };
     }
 
     private void UpdateCommonCollectionElements(object? sender, CollectionFile.CommonCollectionTypeChangedEventArgs? e)
@@ -740,8 +782,6 @@ public partial class MainWindow : Window
         {
             TextBoxFilePath.Text = collectionFile?.Filepath ?? string.Empty;
             DelimiterComboBox.SelectedValue = collectionFile?.Delimiter;
-            FileInformationBody.IsEnabled = collectionFile != null;
-            TableStructureBody.IsEnabled = collectionFile != null;
         }
         finally
         {
@@ -755,7 +795,7 @@ public partial class MainWindow : Window
             UpdateFileInformation();
     }
 
-    private void CollectionFileFileSaved(object? sender, EventArgs e)
+    private void CollectionFileReloadedOrSaved(object? sender, EventArgs e)
     {
         if (ReferenceEquals(sender, GetCurrentlyOpenedTabWorkingTextFile()))
             UpdateCurrentCollectionUi();
@@ -763,18 +803,22 @@ public partial class MainWindow : Window
 
     private void CollectionFileContentChanged(object? sender, EventArgs e)
     {
-        if (ReferenceEquals(sender, GetCurrentlyOpenedTabWorkingTextFile()))
-            UpdateButtons();
+        CollectionFile? collection = GetCurrentlyOpenedTabWorkingTextFile();
+        if (ReferenceEquals(sender, collection))
+            UpdateCollectionActions(collection);
     }
 
     private void CollectionFileUnsavedChangesChanged(object? sender, EventArgs e)
     {
-        UpdateSaveAllButton();
-        if (!ReferenceEquals(sender, GetCurrentlyOpenedTabWorkingTextFile()))
-            return;
+        CollectionFile? collection = GetCurrentlyOpenedTabWorkingTextFile();
+        _viewModel.CollectionActions = _viewModel.CollectionActions with
+        {
+            HasUnsavedChanges = collection?.HasUnsavedChanges == true,
+            CanSaveAll = HasUnsavedCollections()
+        };
 
-        ButtonStateManager.UpdateUnsavedChanges(GetCurrentlyOpenedTabWorkingTextFile());
-        UpdateStageTitle();
+        if (ReferenceEquals(sender, collection))
+            UpdateStageTitle();
     }
 
 

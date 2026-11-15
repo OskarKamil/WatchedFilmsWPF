@@ -5,7 +5,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
-using WatchedFilmsTracker.Source.Buttons;
 using WatchedFilmsTracker.Source.GUIimprovements;
 using WatchedFilmsTracker.Source.Managers;
 using WatchedFilmsTracker.Source.ManagingDataGrid;
@@ -160,14 +159,6 @@ public class CollectionFile
 
         if (SettingsManager.ScrollLastPosition)
             ScrollToBottomOfList();
-
-        DataGrid.SelectedCellsChanged -= SelectedCellsChanged;
-        DataGrid.SelectedCellsChanged += SelectedCellsChanged;
-    }
-
-    private void SelectedCellsChanged(object sender, SelectedCellsChangedEventArgs e)
-    {
-        ButtonStateManager.UpdateSelectedCells(this);
     }
 
     private void MarkAsModified()

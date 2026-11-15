@@ -1,9 +1,24 @@
 using System.ComponentModel;
-using WatchedFilmsTracker.Source;
+
+namespace WatchedFilmsTracker.Source.ViewModels;
 
 public class MainWindowViewModel : INotifyPropertyChanged
 {
+    private CollectionActionState _collectionActions = new();
     private int _totalFilmsWatched;
+
+    public CollectionActionState CollectionActions
+    {
+        get => _collectionActions;
+        internal set
+        {
+            if (_collectionActions == value)
+                return;
+
+            _collectionActions = value;
+            OnPropertyChanged(nameof(CollectionActions));
+        }
+    }
 
     public string ProgramVersion => ProgramInformation.VERSION;
     public string ProgramName => ProgramInformation.PROGRAM_NAME;

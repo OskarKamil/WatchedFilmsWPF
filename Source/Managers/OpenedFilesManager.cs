@@ -12,11 +12,10 @@ namespace WatchedFilmsTracker.Source.Managers;
 
 internal static class OpenedFilesManager
 {
-    public static ObservableCollection<CollectionFile> OpenedFiles { get; set; } = new();
+    public static ObservableCollection<CollectionFile> OpenedFiles { get; } = new();
     public static TabControl? TabControl { get; set; }
 
     public static ObservableCollection<TabItem> TabsOfOpenedFiles { get; set; } = new();
-    public static event EventHandler<NewFileLoadedEventArgs>? NewFileLoaded;
 
     public static string NormalizePath(string filePath)
     {
@@ -104,7 +103,6 @@ internal static class OpenedFilesManager
         newTab.Content = collectionFile.Grid;
         SelectFile(collectionFile);
 
-        NewFileLoaded?.Invoke(null, new NewFileLoadedEventArgs(collectionFile));
         collectionFile.CommonCollectionTypeChanged += UpdateTabIconAndText;
         collectionFile.UnsavedChangesChanged += UpdateTabText;
         collectionFile.FileSaved += UpdateTabText;
@@ -225,10 +223,5 @@ internal static class OpenedFilesManager
                 ? "New collection (not saved)"
                 : collectionFile.Filepath;
         }
-    }
-
-    public class NewFileLoadedEventArgs(CollectionFile collectionFile) : EventArgs
-    {
-        public CollectionFile NewCollectionFile { get; } = collectionFile;
     }
 }

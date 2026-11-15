@@ -13,6 +13,14 @@
     <Window.Resources>
         <converters:DataTypeComparisonConverter x:Key="DataTypeComparisonConverter" />
 
+        <Style x:Key="ActionIconStyle" TargetType="Image">
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.5" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <DataTemplate x:Key="ColumnItemTemplate">
             <StackPanel Orientation="Vertical"
                         Margin="3">
@@ -110,7 +118,8 @@
                         <GroupBox Background="#33FF0000">
 
                             <GroupBox.Header>File information</GroupBox.Header>
-                            <StackPanel x:Name="FileInformationBody" IsEnabled="False">
+                            <StackPanel x:Name="FileInformationBody"
+                                        IsEnabled="{Binding CollectionActions.HasOpenCollection}">
                                 <StackPanel Orientation="Vertical">
 
                                     <GroupBox>
@@ -150,19 +159,10 @@
                                             </Grid.ColumnDefinitions>
                                             <Image x:Name="ImageCurrentFileCollectionType"
                                                    Source="/Assets/TabIcons/other.png"
+                                                   Style="{StaticResource ActionIconStyle}"
                                                    Stretch="None"
                                                    RenderOptions.BitmapScalingMode="NearestNeighbor"
-                                                   RenderOptions.EdgeMode="Aliased">
-                                                <Image.Style>
-                                                    <Style TargetType="Image">
-                                                        <Style.Triggers>
-                                                            <Trigger Property="IsEnabled" Value="False">
-                                                                <Setter Property="Opacity" Value="0.5" />
-                                                            </Trigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Image.Style>
-                                            </Image>
+                                                   RenderOptions.EdgeMode="Aliased" />
                                             <TextBlock x:Name="TextBlockCurrentFileCollectionType" Grid.Column="1"
                                                        Text="Other"
                                                        Margin="3,0,0,0" TextTrimming="CharacterEllipsis"
@@ -308,7 +308,8 @@
                               Header="Table Structure">
                         <GroupBox Background="#337200FF">
                             <GroupBox.Header>Table structure</GroupBox.Header>
-                            <StackPanel x:Name="TableStructureBody" IsEnabled="False">
+                            <StackPanel x:Name="TableStructureBody"
+                                        IsEnabled="{Binding CollectionActions.HasOpenCollection}">
                                 <Label Content="List of columns and data types" />
                                 <ItemsControl x:Name="ItemsColumnsDataTypes"
                                               ItemsSource="{Binding ColumnsAndDataTypes}"
@@ -396,12 +397,14 @@
                                 </StackPanel>
                             </Button>
                             <Button x:Name="buttonOpenContainingFolder"
+                                    IsEnabled="{Binding CollectionActions.CanOpenContainingFolder}"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Top"
                                     UseLayoutRounding="False"
                                     Click="OpenContainingFolder">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Source="/Assets/ButtonIcons/openContainingFolder.png"
+                                           Style="{StaticResource ActionIconStyle}"
                                            Stretch="None"
                                            RenderOptions.BitmapScalingMode="NearestNeighbor"
                                            RenderOptions.EdgeMode="Aliased" />
@@ -438,10 +441,12 @@
                                 </StackPanel>
                             </Button>
                             <Button x:Name="buttonSaveLocally"
+                                    IsEnabled="{Binding CollectionActions.CanSaveLocally}"
                                     VerticalAlignment="Top"
                                     Click="SaveLocally">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Source="/Assets/ButtonIcons/saveLocally.png"
+                                           Style="{StaticResource ActionIconStyle}"
                                            Stretch="None"
                                            RenderOptions.BitmapScalingMode="NearestNeighbor"
                                            RenderOptions.EdgeMode="Aliased" />
@@ -452,10 +457,12 @@
                             </Button>
                             <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" />
                             <Button x:Name="buttonSave"
+                                    IsEnabled="{Binding CollectionActions.HasUnsavedChanges}"
                                     VerticalAlignment="Top"
                                     Click="SaveButtonAction">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Source="/Assets/ButtonIcons/save2.png"
+                                           Style="{StaticResource ActionIconStyle}"
                                            Stretch="None"
                                            RenderOptions.BitmapScalingMode="NearestNeighbor"
                                            RenderOptions.EdgeMode="Aliased" />
@@ -465,10 +472,12 @@
                                 </StackPanel>
                             </Button>
                             <Button x:Name="buttonSaveAll"
+                                    IsEnabled="{Binding CollectionActions.CanSaveAll}"
                                     VerticalAlignment="Top"
                                     Click="SaveAllButton_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Source="/Assets/ButtonIcons/saveAll.png"
+                                           Style="{StaticResource ActionIconStyle}"
                                            Stretch="None"
                                            RenderOptions.BitmapScalingMode="NearestNeighbor"
                                            RenderOptions.EdgeMode="Aliased" />
@@ -478,12 +487,14 @@
                                 </StackPanel>
                             </Button>
                             <Button x:Name="buttonSaveAs"
+                                    IsEnabled="{Binding CollectionActions.HasOpenCollection}"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Top"
                                     UseLayoutRounding="False"
                                     Click="SaveAs">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Source="\Assets\ButtonIcons\saveas2.png"
+                                           Style="{StaticResource ActionIconStyle}"
                                            Stretch="None"
                                            RenderOptions.BitmapScalingMode="NearestNeighbor"
                                            RenderOptions.EdgeMode="Aliased" />
@@ -493,12 +504,14 @@
                                 </StackPanel>
                             </Button>
                             <Button x:Name="buttonRevertChanges"
+                                    IsEnabled="{Binding CollectionActions.HasUnsavedChanges}"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Top"
                                     UseLayoutRounding="False"
                                     Click="RevertChangesButton_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Source="\Assets\ButtonIcons\revert.png"
+                                           Style="{StaticResource ActionIconStyle}"
                                            Stretch="None"
                                            RenderOptions.BitmapScalingMode="NearestNeighbor"
                                            RenderOptions.EdgeMode="Aliased" />
@@ -540,12 +553,14 @@
                             <GroupBox.Header>Table rows</GroupBox.Header>
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="buttonAddRecord"
+                                        IsEnabled="{Binding CollectionActions.HasOpenCollection}"
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Top"
                                         UseLayoutRounding="False"
                                         Click="ButtonAddRecord_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <Image Source="\Assets\ButtonIcons\addrecord.png"
+                                               Style="{StaticResource ActionIconStyle}"
                                                Stretch="None"
                                                RenderOptions.BitmapScalingMode="NearestNeighbor"
                                                RenderOptions.EdgeMode="Aliased" />
@@ -555,12 +570,14 @@
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="buttonDeleteFilmRecord"
+                                        IsEnabled="{Binding CollectionActions.HasSelectedCells}"
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Top"
                                         UseLayoutRounding="False"
                                         Click="ButtonDeleteRecord_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <Image Source="\Assets\ButtonIcons\deleterecord.png"
+                                               Style="{StaticResource ActionIconStyle}"
                                                Stretch="None"
                                                RenderOptions.BitmapScalingMode="NearestNeighbor"
                                                RenderOptions.EdgeMode="Aliased" />
@@ -570,12 +587,14 @@
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="buttonClearAll"
+                                        IsEnabled="{Binding CollectionActions.HasRecords}"
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Top"
                                         UseLayoutRounding="False"
                                         Click="ClearAll">
                                     <StackPanel Orientation="Horizontal">
                                         <Image Source="\Assets\ButtonIcons\clear2.png"
+                                               Style="{StaticResource ActionIconStyle}"
                                                Stretch="None"
                                                RenderOptions.BitmapScalingMode="NearestNeighbor"
                                                RenderOptions.EdgeMode="Aliased" />
@@ -586,11 +605,13 @@
                                 </Button>
                                 <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" />
                                 <Button x:Name="buttonSelectLast"
+                                        IsEnabled="{Binding CollectionActions.HasRecords}"
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Top"
                                         Click="SelectLastButton">
                                     <StackPanel Orientation="Horizontal">
                                         <Image Source="/Assets/ButtonIcons/selectLast2.png"
+                                               Style="{StaticResource ActionIconStyle}"
                                                Stretch="None"
                                                RenderOptions.BitmapScalingMode="NearestNeighbor"
                                                RenderOptions.EdgeMode="Aliased" />
@@ -606,11 +627,13 @@
                             <GroupBox.Header>Table columns</GroupBox.Header>
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="buttonAddColumn"
+                                        IsEnabled="{Binding CollectionActions.HasOpenCollection}"
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Top"
                                         Click="ButtonAddColumn_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <Image Source="/Assets/ButtonIcons/addColumn.png"
+                                               Style="{StaticResource ActionIconStyle}"
                                                Stretch="None"
                                                RenderOptions.BitmapScalingMode="NearestNeighbor"
                                                RenderOptions.EdgeMode="Aliased" />
@@ -620,11 +643,13 @@
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="buttoRemoveColumn"
+                                        IsEnabled="{Binding CollectionActions.HasSelectedCells}"
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Top"
                                         Click="RemoveColumnButton_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <Image Source="/Assets/ButtonIcons/removeColumn.png"
+                                               Style="{StaticResource ActionIconStyle}"
                                                Stretch="None"
                                                RenderOptions.BitmapScalingMode="NearestNeighbor"
                                                RenderOptions.EdgeMode="Aliased" />
@@ -634,11 +659,13 @@
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="buttoRenameColumn"
+                                        IsEnabled="{Binding CollectionActions.HasSelectedCells}"
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Top"
                                         Click="RenameColumnButton_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <Image Source="/Assets/ButtonIcons/renameColumn.png"
+                                               Style="{StaticResource ActionIconStyle}"
                                                Stretch="None"
                                                RenderOptions.BitmapScalingMode="NearestNeighbor"
                                                RenderOptions.EdgeMode="Aliased" />

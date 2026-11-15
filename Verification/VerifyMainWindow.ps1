@@ -1,5 +1,5 @@
 param(
-    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net8.0-windows7.0\WatchedFilmsTracker.dll')
+    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net11.0-windows\win-x64\WatchedFilmsTracker.dll')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,6 +17,19 @@ $assembly = [Reflection.Assembly]::LoadFrom($assemblyPathResolved)
 function Assert-True([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw $Message }
     Write-Output "PASS: $Message"
+}
+
+function Assert-SelectionActions([bool]$Enabled, [string]$Message) {
+    $mismatches = @('buttonDeleteFilmRecord', 'buttoRemoveColumn', 'buttoRenameColumn' | Where-Object {
+        $window.FindName($_).IsEnabled -ne $Enabled
+    })
+    Assert-True ($mismatches.Count -eq 0) $Message
+}
+
+function Select-FirstCell($Collection) {
+    $grid = $Collection.DataGrid
+    $record = $Collection.GetObservableCollectionOfRecords()[0]
+    $grid.SelectedCells.Add([Windows.Controls.DataGridCellInfo]::new($record, $grid.Columns[0]))
 }
 
 function Pump-Dispatcher([int]$Milliseconds = 20) {
@@ -57,7 +70,7 @@ $window = $null
 try {
     Set-Location -LiteralPath $testRoot
     [Environment]::CurrentDirectory = $testRoot
-    $window = [WatchedFilmsTracker.MainWindow]::new()
+    $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
     Pump-Dispatcher
     $programInformationType = $assembly.GetType('WatchedFilmsTracker.Source.ProgramInformation', $true)
     $programNameField = $programInformationType.GetField('PROGRAM_NAME', [Reflection.BindingFlags]'Static,Public,NonPublic')
@@ -112,14 +125,15 @@ try {
     Assert-True ($window.FindName('JsonForNewFilesAskRadioButton').IsChecked -eq $true) 'New-file JSON preference defaults to Ask each time.'
 
     $films = [WatchedFilmsTracker.Source.Models.CommonCollections]::GetCommonCollectionByName('Films')
-    Invoke-Manager 'CreateEmptyWorkingFile' @($films)
+    Invoke-Manager 'CreateEmptyCollectionFile' @($films)
     # An unshown window does not generate tab containers; select the logical item explicitly.
     $tabs = $managerType.GetProperty('TabsOfOpenedFiles', [Reflection.BindingFlags]'Static,Public,NonPublic').GetValue($null)
-    $window.FindName('TabControlMainWindow').SelectedItem = $tabs[$tabs.Count - 1]
+    $tabControl = $window.FindName('TabControlMainWindow')
+    $tabControl.SelectedItem = $tabs[$tabs.Count - 1]
     Pump-Dispatcher
     Assert-True ($window.Title.Contains($programName) -and $window.Title.Contains('New File')) 'Creating a collection updates the title while retaining the application name.'
     Assert-True ($window.FindName('buttonAddRecord').IsEnabled -and $window.FindName('buttonAddColumn').IsEnabled) 'An open empty collection enables adding rows and columns.'
-    Assert-True (-not $window.FindName('buttonDeleteFilmRecord').IsEnabled -and -not $window.FindName('buttoRemoveColumn').IsEnabled) 'Delete actions remain disabled until cells are selected.'
+    Assert-SelectionActions $false 'Selection actions remain disabled until cells are selected.'
     Assert-True ($window.FindName('TextBlockCurrentFileCollectionType').Text -eq 'Films') 'The known collection type is displayed correctly.'
     $selectedMenuItems = @($window.FindName('ButtonCurrentFileCollectionType').ContextMenu.Items | Where-Object IsChecked)
     Assert-True ($selectedMenuItems.Count -eq 1 -and $selectedMenuItems[0].Header -eq 'Films') 'The collection-type menu checks the actual known type.'
@@ -162,22 +176,56 @@ try {
 
     [IO.File]::WriteAllText($csvPath, "Title`tRelease Year`r`nExample`t2020`r`n")
     [IO.File]::WriteAllText($jsonPath, '{"collectionType":"Podcasts","statisticsSettings":{"loadOnOpen":false}}')
-    Invoke-Manager 'CreateNewWorkingFile' @($csvPath)
-    $window.FindName('TabControlMainWindow').SelectedItem = $tabs[$tabs.Count - 1]
+    Invoke-Manager 'CreateNewCollectionFile' @($csvPath)
+    $tabControl.SelectedItem = $tabs[$tabs.Count - 1]
     Pump-Dispatcher
     Assert-True ($window.FindName('TextBlockCurrentFileCollectionType').Text -eq 'Podcasts') 'Unknown collection types are displayed by their stored name.'
     $selectedMenuItems = @($window.FindName('ButtonCurrentFileCollectionType').ContextMenu.Items | Where-Object IsChecked)
     Assert-True ($selectedMenuItems.Count -eq 0) 'An unknown collection type is not mislabeled as a known type.'
     Assert-True ($jsonPathBox.Text -eq $jsonPath) 'File information shows the exact copyable companion path.'
     Assert-True ($jsonPathBox.Parent -is [Windows.Controls.GroupBox] -and $jsonPathBox.BorderThickness.Left -gt 0) 'The JSON path uses the same bordered read-only textbox style as the file path.'
-    $newFile.Delimiter = ','
+    $currentFile = $window.CurrentWorkingFile()
+    $save = $window.FindName('buttonSave')
+    $revert = $window.FindName('buttonRevertChanges')
+    $newFile.CollectionOfRecords.AddRecordFromText('1', "`t")
+    Select-FirstCell $newFile
     Pump-Dispatcher
+    Assert-SelectionActions $false 'Selecting a cell in a background collection leaves the active selection actions disabled.'
     Assert-True ($saveAll.IsEnabled -and $saveAllIcon.Opacity -eq 1.0) 'Changes in a background collection enable Save All and its icon.'
+    Assert-True (-not $save.IsEnabled -and -not $revert.IsEnabled) 'Save and Revert stay disabled for the clean active collection.'
+
+    $tabControl.SelectedItem = $tabs[0]
+    Pump-Dispatcher
+    Assert-SelectionActions $true 'Switching tabs enables selection actions for the newly active selected cell.'
+    Assert-True ($save.IsEnabled -and $revert.IsEnabled) 'Switching to the dirty collection enables Save and Revert.'
+    $newFile.DataGrid.SelectedCells.Clear()
+    Pump-Dispatcher
+    Assert-SelectionActions $false 'Clearing the active collection selection disables its selection actions.'
+
+    $tabControl.SelectedItem = $tabs[1]
+    Select-FirstCell $currentFile
+    Pump-Dispatcher
+    Assert-SelectionActions $true 'Selecting a cell in the active collection enables its selection actions.'
+    Select-FirstCell $newFile
+    $newFile.DataGrid.SelectedCells.Clear()
+    Pump-Dispatcher
+    Assert-SelectionActions $true 'Clearing a background selection leaves the active selection actions enabled.'
+    $currentFile.DataGrid.SelectedCells.Clear()
+    Pump-Dispatcher
+    Assert-SelectionActions $false 'Clearing the active selection disables its selection actions.'
+
     [void]$newFile.RevertChanges()
     Pump-Dispatcher
     Assert-True (-not $saveAll.IsEnabled -and $saveAllIcon.Opacity -eq 0.5) 'Clearing background changes disables Save All and dims its icon.'
+    $newFile.Delimiter = ','
+    Pump-Dispatcher
+    Assert-True $saveAll.IsEnabled 'A background metadata change re-enables Save All.'
 
-    $currentFile = $window.CurrentWorkingFile()
+    # Exercise the close operation after a discard decision without displaying a modal dialog.
+    Invoke-Manager 'CloseTab' @($newFile)
+    Pump-Dispatcher
+    Assert-True ($tabs.Count -eq 1 -and -not $saveAll.IsEnabled -and $saveAllIcon.Opacity -eq 0.5) 'Discarding the only dirty collection disables Save All and dims its icon.'
+
     $currentFile.SetCompanionStorage($false, $true)
     $csvBefore = [Convert]::ToBase64String([IO.File]::ReadAllBytes($csvPath))
     $jsonCheckBox.SetCurrentValue([Windows.Controls.CheckBox]::IsCheckedProperty, $true)
