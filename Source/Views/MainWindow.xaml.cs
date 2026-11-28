@@ -161,8 +161,8 @@ public partial class MainWindow : Window
     {
         CollectionFile? collectionFile = GetCurrentlyOpenedTabWorkingTextFile();
         Title = collectionFile == null
-            ? ProgramInformation.PROGRAM_NAME
-            : $"{(collectionFile.HasUnsavedChanges ? "*" : string.Empty)}{(string.IsNullOrEmpty(collectionFile.Filepath) ? "New File" : collectionFile.Filepath)} - {ProgramInformation.PROGRAM_NAME}";
+            ? ProgramInformation.Name
+            : $"{(collectionFile.HasUnsavedChanges ? "*" : string.Empty)}{(string.IsNullOrEmpty(collectionFile.Filepath) ? "New File" : collectionFile.Filepath)} - {ProgramInformation.Name}";
     }
 
     public Task UpdateStatistics()
@@ -848,7 +848,7 @@ public partial class MainWindow : Window
             PanelVersion.Background = updateBrush;
 
             // Set hyperlink to open release page
-            string uri = "https://github.com/OskarKamil/WatchedFilmsWPF/releases/tag/" + NewVersion;
+            string uri = NewReleaseUrl;
             TextBlockNewVersion.Visibility = Visibility.Visible;
             Hyperlink releasesPage = new Hyperlink { NavigateUri = new Uri(uri) };
             releasesPage.RequestNavigate += (sender, e) =>

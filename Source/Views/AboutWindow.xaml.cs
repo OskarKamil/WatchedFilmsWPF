@@ -9,9 +9,9 @@ public partial class AboutWindow
     public AboutWindow()
     {
         InitializeComponent();
-        LabelAuthor.Content = ProgramInformation.COPYRIGHT;
-        LabelProgramName.Content = ProgramInformation.PROGRAM_NAME;
-        LabelVersion.Content = ProgramInformation.VERSION;
+        LabelAuthor.Content = ProgramInformation.Copyright;
+        LabelProgramName.Content = ProgramInformation.Name;
+        LabelVersion.Content = ProgramInformation.DisplayVersion;
     }
 
     private void Hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)

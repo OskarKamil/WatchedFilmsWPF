@@ -15,8 +15,8 @@
                                RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased"
                                Margin="0,0,25,0" />
                         <StackPanel Orientation="Vertical">
-                            <Label x:Name="LabelProgramName" Margin="0,0,0,-10">Watched films tracker</Label>
-                            <Label x:Name="LabelAuthor" Margin="0,0,0,-10">© 2024 Oskar Jargilo</Label>
+                            <Label x:Name="LabelProgramName" Margin="0,0,0,-10" />
+                            <Label x:Name="LabelAuthor" Margin="0,0,0,-10" />
                             <Label Margin="0,0,0,-10" />
                             <Label>
                                 <Hyperlink NavigateUri="http://github.com/OskarKamil"
@@ -24,7 +24,7 @@
                                     GitHub page
                                 </Hyperlink>
                             </Label>
-                            <Label x:Name="LabelVersion">Version 0.001</Label>
+                            <Label x:Name="LabelVersion" />
                         </StackPanel>
                     </StackPanel>
                     <Separator />

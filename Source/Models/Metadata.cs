@@ -10,8 +10,8 @@ public sealed class Metadata
 {
     public const int CurrentSchemaVersion = 1;
 
-    public string ApplicationName { get; set; } = ProgramInformation.PROGRAM_NAME;
-    public string ApplicationVersion { get; set; } = ProgramInformation.VERSION;
+    public string ApplicationName { get; set; } = ProgramInformation.Name;
+    public string ApplicationVersion { get; set; } = ProgramInformation.Version;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public string CollectionType { get; set; } = "Other";
     public string? Delimiter { get; set; }

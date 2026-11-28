@@ -73,8 +73,8 @@ try {
     $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
     Pump-Dispatcher
     $programInformationType = $assembly.GetType('WatchedFilmsTracker.Source.ProgramInformation', $true)
-    $programNameField = $programInformationType.GetField('PROGRAM_NAME', [Reflection.BindingFlags]'Static,Public,NonPublic')
-    $programName = $programNameField.GetValue($null)
+    $programNameProperty = $programInformationType.GetProperty('Name', [Reflection.BindingFlags]'Static,Public,NonPublic')
+    $programName = $programNameProperty.GetValue($null)
     Assert-True ($window.Title -eq $programName) 'Startup without a collection uses the application name as its window title.'
 
     $search = $window.FindName('searchTextBox')

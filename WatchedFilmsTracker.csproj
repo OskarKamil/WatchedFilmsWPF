@@ -12,6 +12,22 @@
         <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     </PropertyGroup>
 
+    <PropertyGroup>
+        <Version>0.15.0-snapshot</Version>
+        <Product>Watched Films Tracker</Product>
+        <AssemblyTitle>$(Product)</AssemblyTitle>
+        <Authors>Oskar Jargilo</Authors>
+        <Company>$(Authors)</Company>
+        <Copyright>© 2026 $(Authors)</Copyright>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>Authors</_Parameter1>
+            <_Parameter2>$(Authors)</_Parameter2>
+        </AssemblyAttribute>
+    </ItemGroup>
+
     <ItemGroup>
         <None Remove="Assets\ButtonIcons\addColumn.png"/>
         <None Remove="Assets\ButtonIcons\removeColumn.png"/>

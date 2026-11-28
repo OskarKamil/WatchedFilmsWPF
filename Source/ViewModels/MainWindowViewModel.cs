@@ -20,9 +20,9 @@ public class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    public string ProgramVersion => ProgramInformation.VERSION;
-    public string ProgramName => ProgramInformation.PROGRAM_NAME;
-    public string ProgramCopyright => ProgramInformation.COPYRIGHT;
+    public string ProgramVersion => ProgramInformation.DisplayVersion;
+    public string ProgramName => ProgramInformation.Name;
+    public string ProgramCopyright => ProgramInformation.Copyright;
 
     public int TotalFilmsWatched
     {

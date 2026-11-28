@@ -21,6 +21,7 @@ Upcoming (Next update):
 	- Open a new empty collection if loading is cancelled.
 - Support Cut, Copy, Paste and Delete for multiple selected rows.
 - Add Ctrl+W to close the currently selected tab.
+- Hovering a mouse over a button would display a tooltip telling what a button does. For example what open locally or save locally do.
 - Add undo and redo.
 	- Assign Ctrl+Z to undo.
 - Use the Windows accent colour for buttons and other elements.

@@ -66,8 +66,8 @@ internal static class MetadataStore
         if (!metadata.StoreInJson)
             return;
 
-        metadata.ApplicationName = ProgramInformation.PROGRAM_NAME;
-        metadata.ApplicationVersion = ProgramInformation.VERSION;
+        metadata.ApplicationName = ProgramInformation.Name;
+        metadata.ApplicationVersion = ProgramInformation.Version;
         metadata.SchemaVersion = Math.Max(metadata.SchemaVersion, Metadata.CurrentSchemaVersion);
         string json = JsonSerializer.Serialize(metadata, JsonOptions);
         string temporaryPath = metadata.SidecarPath + "." + Guid.NewGuid().ToString("N") + ".tmp";

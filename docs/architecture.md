@@ -21,7 +21,7 @@ preferences:
 ```json
 {
   "applicationName": "Watched films tracker",
-  "applicationVersion": "Version 0.15",
+  "applicationVersion": "0.1.0",
   "schemaVersion": 1,
   "collectionType": "Films",
   "delimiter": "\t",
@@ -38,6 +38,9 @@ preferences:
   ]
 }
 ```
+
+The version above is illustrative. Application name/version come from the compiled project metadata;
+see [application metadata and versioning](repository.md#application-metadata-and-versioning).
 
 Unknown collection types are displayed by their stored name and use a generic icon and default columns. Their identity
 survives save/reopen. Unrecognized JSON properties and newer schema numbers are retained so an older application does

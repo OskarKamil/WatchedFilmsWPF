@@ -47,6 +47,49 @@ Commit the script, not its generated images.
 | `settings.conf`, root `MyFilms.csv`, `MyData`, root `*.metadata.json` | Exclude: local program preferences and working collection data.                                                                        |
 | `Assets`, `Verification/Fixtures`, `docs/screenshots`                 | Keep: application resources, intentional test/example data and documentation images.                                                   |
 
+## Application metadata and versioning
+
+`WatchedFilmsTracker.csproj` is the single source of truth for the application's `Version`, `Product` (display name),
+`Authors` and `Copyright`. The assembly title derives from `Product`; the publisher (`Company`) and copyright holder
+derive from `Authors`. The SDK generates the numeric assembly/file versions and the informational version from
+`Version`, so do not maintain separate version numbers in C# or `AssemblyInfo.cs`.
+
+`ProgramInformation` reads this metadata from its own compiled assembly using cached, read-only properties. The
+project file is only needed at build time and does not need to ship with the application. `Authors` is explicitly
+embedded using an `AssemblyMetadataAttribute`, since the SDK does not generate an author attribute automatically.
+The UI uses `DisplayVersion` (for example, `Version 1.2.3-beta.1`); JSON companion files store the raw `Version`
+(`1.2.3-beta.1`). Older companions containing a `Version ` prefix still load and receive the current raw version
+when next saved. This is application provenance; `schemaVersion` remains a separate file-format version.
+
+Use `Major.Minor.Patch` for stable releases and a prerelease suffix for development builds, such as
+`1.2.3-dev.1`, `1.2.3-alpha.1`, `1.2.3-beta.1` or `1.2.3-rc.1`. Remove the suffix for the stable release.
+NuGet has no special Maven `SNAPSHOT` resolution behavior: suffixes mark ordinary prerelease versions, and each
+published build should have a unique version. Debug/Release configuration does not determine release maturity.
+The SDK may append a Git revision as `+build-metadata` to the informational version. It remains embedded for
+diagnostics; `ProgramInformation.Version` omits that metadata and preserves the prerelease suffix.
+
+The update checker continues to check stable GitHub releases only. It accepts historic two-/four-part numeric tags
+and optional `v` prefixes, treats omitted numeric components as zero, and recognizes a stable release as newer than
+a prerelease with the same numeric version. It uses GitHub's supplied release URL for downloads.
+Run its offline comparisons after building:
+
+```powershell
+pwsh -NoProfile -File Verification/VerifyUpdateVersions.ps1
+```
+
+The C# equivalent of a Java package is a namespace; a NuGet package is a distributable dependency. .NET namespaces
+use PascalCase, commonly `Company.Product.Feature`, rather than Java's reversed domain convention.
+The existing `WatchedFilmsTracker` root is appropriate for this standalone application. A namespace rename or NuGet
+package ID is unnecessary for centralizing metadata. If the repository later gains multiple projects, shared
+metadata can move into `Directory.Build.props`.
+
+See Microsoft's documentation
+on [assembly metadata from project properties](https://learn.microsoft.com/en-us/dotnet/standard/assembly/set-attributes-project-file),
+[NuGet versioning](https://learn.microsoft.com/en-us/nuget/concepts/package-versioning), and
+[namespace naming](https://learn.microsoft.com/en-us/dotnet/standard/design-guidelines/names-of-namespaces).
+
+## Ignored local files
+
 Other publish profiles remain ignored until reviewed. Do not add profiles containing passwords, tokens, private server
 paths or account identifiers. The `.pubxml.user` companion is not shareable. The shared folder profile is explicitly
 allowed through `.gitignore`.
