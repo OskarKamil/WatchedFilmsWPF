@@ -1,18 +1,32 @@
 Immediate (This update):
-- Add information, maybe in the credits or readme that changes are made with AI.
+- Restore previous session on startup should be ON by default.
+- Add information, maybe in the credits or readme file that this program was co-made with AI.
+- How to make a release with one click? Is there a Rider configuration run or something that can be stored in the project files to make it easier?
 - Search doesn't work and class says the class is never instantiated.
 - Hide debug buttons in release builds; show them only during development.
 - The side panel doesn't display delimiters and collection type names in full.
+- Side panel. File information. Collection type. Drop down menu displays tick ✔️ when selected.
+    - When pressed again. Tick is gone and selected type is not highlighted.
+    - Don't display tick. Simply highlight the option.
+    - Also this drop down menu looks different from delimiter dropdown menu.
+- Custom collection type. When a JSON file has a custom collection type e.g. `musicals`, the side panel displays the collection type name. But dropdown menu doesn't. The dropdown menu displays only the `Other` option.
+    - Add last option `Custom` that will be separated by horizontal line from other collection types. It will have + symbol. And when pressed, dialogue window will show up to enter the name.
+    - If current collection type is custom, it will open a window and rename the current collection.
+- Rename common collection `Series` to `TV series`.
 - Search text box text is right-aligned. (resize windows to see)
 - Program update label in side panel is centered instead of left-aligned.
     - Maybe instead of having foldable panels, try tabs?
 - The # column should not be able to be removed.
 - When selecting multiple cells in DataGrid, and then switching focus to another element (search box for example), the unfocused selected cell colour are not very visible.
 - The statistics tables on side panel are scrollable and when mouse is on the table, it blocks scrolling the whole panel.
-
-Upcoming (Next update):
 - Add a confirmation dialogue before clearing all data.
 	- Consider moving the Clear all control somewhere less accessible to prevent accidental use.
+
+Upcoming (Next update):
+- Implement easier program update. It checks the GitHub for new version.
+	- Then it downloads it and replaces the current exe file.
+	- Research if the update pop up should display changelog, or only after successfully updating.
+	- Check current version and check new version. Produce a changelog between versions.
 - Clarify what Save locally does.
 	- Offer it when closing a new, unsaved collection.
 - Prevent very large text files from blocking the application.
@@ -30,13 +44,10 @@ Upcoming (Next update):
 - Let users choose a rating system, such as a maximum of 4, 5 or 10 stars.
 - Add an editable collection description to the JSON companion.
 	- Display it under File information in the sidebar.
-- Implement easier program update. It checks the GitHub for new version.
-	- Then it downloads it and replaces the current exe file.
-	- Research if the update pop up should display changelog, or only after successfully updating.
-	- Check current version and check new version. Produce a changelog between versions.
 - Add version update on the bottom status panel. Maybe an icon or something.
 - Check if Add Today's date is still working. Probably not.
     - This should be a file setting, not global setting. This setting should have a dropdown menu, or a text box to select which column is the data and what date format it accepts.
+- Make list of common collections customisable. User may want to create `musicals`, `concerts` etc.
 
 Future plans:
 - Let the mouse wheel change the year, date or rating in the selected cell.
