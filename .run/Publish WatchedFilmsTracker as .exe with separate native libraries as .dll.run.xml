@@ -1,5 +1,5 @@
 ﻿<component name="ProjectRunConfigurationManager">
-    <configuration default="false" name="Publish WatchedFilmsTracker as .exe, DuckDB separate .dll file"
+    <configuration default="false" name="Publish WatchedFilmsTracker as .exe with separate native libraries as .dll"
                    type="DotNetFolderPublish" factoryName="Publish to folder">
         <riderPublish configuration="Release" delete_existing_files="true" platform="Any CPU" produce_single_file="true"
                       target_folder="$PROJECT_DIR$/bin/Release/net11.0-windows/win-x64/publish/SeparateNativeLibraries"

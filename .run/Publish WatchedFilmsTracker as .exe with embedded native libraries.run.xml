@@ -1,5 +1,5 @@
 ﻿<component name="ProjectRunConfigurationManager">
-    <configuration default="false" name="Publish WatchedFilmsTracker as .exe, DuckDB part of .exe"
+    <configuration default="false" name="Publish WatchedFilmsTracker as .exe with embedded native libraries"
                    type="DotNetFolderPublish" factoryName="Publish to folder">
         <riderPublish configuration="Release" delete_existing_files="true" include_all_content_for_self_extract="true"
                       include_native_libs_for_self_extract="true" platform="Any CPU" produce_single_file="true"
