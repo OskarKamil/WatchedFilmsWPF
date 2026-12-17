@@ -1,5 +1,5 @@
 ﻿<component name="ProjectRunConfigurationManager">
-    <configuration default="false" name="Run WatchedFilmsTracker" type="DotNetProject" factoryName=".NET Project">
+    <configuration default="false" name="Run WFT" type="DotNetProject" factoryName=".NET Project">
         <option name="EXE_PATH" value="$PROJECT_DIR$/bin/Debug/net11.0-windows/win-x64/WatchedFilmsTracker.exe"/>
         <option name="PROGRAM_PARAMETERS" value=""/>
         <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/bin/Debug/net11.0-windows/win-x64"/>

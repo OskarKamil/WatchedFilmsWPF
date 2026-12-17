@@ -22,6 +22,10 @@ Immediate (This update):
 - Csv files snapshots.
     - Does it currently work?
     - Option to disable/enable it.
+- Default date is today tick in settings.
+    - Move it to per csv file settings.
+    - Drop down menu with list of columns to which it should apply to.
+    - Chosen date format like DDMMYYYY etc.
 
 Upcoming (Next update):
 - Implement easier program update. It checks the GitHub for new version.

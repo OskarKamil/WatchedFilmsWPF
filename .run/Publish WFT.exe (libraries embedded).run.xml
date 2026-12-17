@@ -1,6 +1,6 @@
 ﻿<component name="ProjectRunConfigurationManager">
-    <configuration default="false" name="Publish WatchedFilmsTracker as .exe, DuckDB part of .exe"
-                   type="DotNetFolderPublish" factoryName="Publish to folder">
+    <configuration default="false" name="Publish WFT.exe (libraries embedded)" type="DotNetFolderPublish"
+                   factoryName="Publish to folder">
         <riderPublish configuration="Release" delete_existing_files="true" include_all_content_for_self_extract="true"
                       include_native_libs_for_self_extract="true" platform="Any CPU" produce_single_file="true"
                       target_folder="$PROJECT_DIR$/bin/Release/net11.0-windows/win-x64/publish/EmbeddedNativeLibraries"

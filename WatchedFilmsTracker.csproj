@@ -105,11 +105,27 @@
         <Folder Include="Source\ViewModels\"/>
     </ItemGroup>
 
-    <Target Name="CopyReleaseExamples" AfterTargets="Publish"
+    <Target Name="OrganisePublishOutput" AfterTargets="Publish"
             Condition="'$(PublishDir)' != ''">
-        <Copy SourceFiles="README.md"
-              DestinationFolder="$(PublishDir)"
+
+        <PropertyGroup>
+            <DistributionDir>$(PublishDir)$(AssemblyName)/</DistributionDir>
+        </PropertyGroup>
+
+        <ItemGroup>
+            <DistributionFiles Include="$(PublishDir)*"
+                               Exclude="$(PublishDir)*.pdb"/>
+        </ItemGroup>
+
+        <MakeDir Directories="$(DistributionDir)"/>
+
+        <Move SourceFiles="@(DistributionFiles)"
+              DestinationFolder="$(DistributionDir)"/>
+
+        <Copy SourceFiles="$(MSBuildProjectDirectory)/README.md"
+              DestinationFolder="$(DistributionDir)"
               SkipUnchangedFiles="true"/>
+
     </Target>
 
 </Project>
