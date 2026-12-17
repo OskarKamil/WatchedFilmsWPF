@@ -1,7 +1,6 @@
 Immediate (This update):
 - Restore previous session on startup should be ON by default.
 - Add information, maybe in the credits or readme file that this program was co-made with AI.
-- How to make a release with one click? Is there a Rider configuration run or something that can be stored in the project files to make it easier?
 - Search doesn't work and class says the class is never instantiated.
 - Hide debug buttons in release builds; show them only during development.
 - The side panel doesn't display delimiters and collection type names in full.
@@ -21,6 +20,9 @@ Immediate (This update):
 - The statistics tables on side panel are scrollable and when mouse is on the table, it blocks scrolling the whole panel.
 - Add a confirmation dialogue before clearing all data.
 	- Consider moving the Clear all control somewhere less accessible to prevent accidental use.
+- Csv files snapshots.
+    - Does it currently work?
+    - Option to disable/enable it.
 
 Upcoming (Next update):
 - Implement easier program update. It checks the GitHub for new version.
