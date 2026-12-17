@@ -105,10 +105,11 @@
         <Folder Include="Source\ViewModels\"/>
     </ItemGroup>
 
-    <Target Name="CopyReleaseExamples" AfterTargets="Publish" Condition="'$(PublishDir)' != ''">
-        <MakeDir Directories="$(PublishDir);$(PublishDir)WatchedFilmsTracker"/>
+    <Target Name="CopyReleaseExamples" AfterTargets="Publish"
+            Condition="'$(PublishDir)' != ''">
         <Copy SourceFiles="README.md"
-              DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true"/>
+              DestinationFolder="$(PublishDir)"
+              SkipUnchangedFiles="true"/>
     </Target>
 
 </Project>
