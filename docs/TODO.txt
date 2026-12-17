@@ -1,5 +1,4 @@
 Immediate (This update):
-- Restore previous session on startup should be ON by default.
 - Add information, maybe in the credits or readme file that this program was co-made with AI.
 - How to make a release with one click? Is there a Rider configuration run or something that can be stored in the project files to make it easier?
 - Search doesn't work and class says the class is never instantiated.

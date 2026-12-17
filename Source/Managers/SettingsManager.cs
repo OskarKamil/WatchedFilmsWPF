@@ -191,7 +191,7 @@ public static class SettingsManager
         AutoSave = false;
         CheckUpdateOnStartup = false;
         DefaultDateIsToday = true;
-        RestorePreviousSession = false;
+        RestorePreviousSession = true;
         JsonForNewFiles = NewFileJsonPreference.AskEachTime;
         FileInformationExpanded = false;
         SettingsExpanded = true;
