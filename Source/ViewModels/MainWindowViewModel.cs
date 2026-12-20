@@ -21,6 +21,7 @@ public class MainWindowViewModel : INotifyPropertyChanged
     }
 
     public string ProgramVersion => ProgramInformation.DisplayVersion;
+    public string InstalledVersion => ProgramInformation.Version;
     public string ProgramName => ProgramInformation.Name;
     public string ProgramCopyright => ProgramInformation.Copyright;
 

@@ -5,9 +5,9 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Navigation;
 using Microsoft.Win32;
 using WatchedFilmsTracker.Source.BackgroundServices;
 using WatchedFilmsTracker.Source.Managers;
@@ -15,7 +15,6 @@ using WatchedFilmsTracker.Source.ManagingDataGrid;
 using WatchedFilmsTracker.Source.ManagingRecords;
 using WatchedFilmsTracker.Source.Models;
 using WatchedFilmsTracker.Source.ViewModels;
-using static WatchedFilmsTracker.Source.BackgroundServices.CheckForUpdateService;
 
 namespace WatchedFilmsTracker.Source.Views;
 
@@ -33,6 +32,10 @@ public partial class MainWindow : Window
         InitializeComponent(); // must be first line always
 #if DEBUG
         DebugButtonsPanel.Visibility = Visibility.Visible;
+        UpdateSimulationPanel.Visibility = Visibility.Visible;
+        SimulateStableButton.Click += async (_, _) => await SimulateUpdateAsync(true);
+        SimulateBetaButton.Click += async (_, _) => await SimulateUpdateAsync(beta: true);
+        SimulateBothButton.Click += async (_, _) => await SimulateUpdateAsync(true, true);
 #endif
         _viewModel = new MainWindowViewModel();
         DataContext = _viewModel;
@@ -49,7 +52,7 @@ public partial class MainWindow : Window
 
         //CHECK UPDATE ON STARTUP
         if (SettingsManager.CheckUpdateOnStartup)
-            ManualCheckForUpdate(CheckUpdatesButton, null);
+            _ = CheckForUpdatesAsync(CheckForUpdateService.CheckAsync, false);
 
         //LOCAL FILES SERVICE
         // localFilmsFilesService = new LocalFilmsFilesService(collectionFile);
@@ -379,8 +382,7 @@ public partial class MainWindow : Window
 
     private void CheckBoxUpdateStartup(object sender, RoutedEventArgs e)
     {
-        CheckBox checkBox = (CheckBox)sender;
-        SettingsManager.CheckUpdateOnStartup = (bool)checkBox.IsChecked;
+        SettingsManager.CheckUpdateOnStartup = checkboxCheckForUpdatesStartup.IsChecked == true;
     }
 
     private void ClearAll(object sender, RoutedEventArgs e)
@@ -493,15 +495,6 @@ public partial class MainWindow : Window
         {
             _isCheckingForExit = false;
         }
-    }
-
-    private async void ManualCheckForUpdate(object sender, RoutedEventArgs e)
-    {
-        // Disable the button and update the UI
-        CheckUpdatesButton.IsEnabled = false;
-        SettingsUpdateBlock.Text = "Checking for update...";
-        ImageNewVersionSettings.Visibility = Visibility.Collapsed;
-        await UpdateVersionInformationAsync();
     }
 
     private void NewFileActionPrepareContextMenu()
@@ -828,64 +821,93 @@ public partial class MainWindow : Window
             UpdateStageTitle();
     }
 
-
-    private async Task UpdateVersionInformationAsync()
+    private async void ManualCheckForUpdate(object sender, RoutedEventArgs e)
     {
-        UpdateStatusCheck isNewVersionAvailable;
+        await CheckForUpdatesAsync(CheckForUpdateService.CheckAsync);
+    }
+
+#if DEBUG
+    private Task SimulateUpdateAsync(bool stable = false, bool beta = false)
+    {
+        return CheckForUpdatesAsync(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            return CheckForUpdateService.Simulate(ProgramInformation.Version, stable, beta);
+        });
+    }
+#endif
+
+    private async Task CheckForUpdatesAsync(Func<Task<IReadOnlyList<AvailableUpdate>>> check, bool showPanel = true)
+    {
+        if (showPanel)
+        {
+            SettingsExpander.IsExpanded = true;
+            ProgramUpdatesPanel.BringIntoView();
+        }
+
+        if (!CheckUpdatesButton.IsEnabled)
+            return;
+
+        ShowUpdateStatus("Checking for updates…", checking: true);
         try
         {
-            isNewVersionAvailable = await IsNewerVersionOnGitHubAsync();
+            var updates = await check();
+            string message = updates switch
+            {
+                [] => "No updates found.",
+                [{ Channel: UpdateChannel.Stable }] => "Stable update available",
+                [var preview] => $"Only a {preview.Channel.ToString().ToLowerInvariant()} update is available.",
+                _ => $"{updates.Count} updates available"
+            };
+            ShowUpdateStatus(message, updates);
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"An error has occured: {ex.Message}");
-            isNewVersionAvailable = UpdateStatusCheck.ErrorChecking;
+            Debug.WriteLine($"Could not check for updates: {ex.Message}");
+            ShowUpdateStatus("Couldn’t check for updates. Please try again.");
         }
 
-        await Task.Delay(TimeSpan.FromSeconds(2)); // imitate long checking, just in case
+        if (showPanel && SettingsExpander.IsExpanded)
+            ProgramUpdatesPanel.BringIntoView();
+    }
 
-        if (isNewVersionAvailable == UpdateStatusCheck.UpdateAvailable)
+    private void ShowUpdateStatus(string message, IReadOnlyList<AvailableUpdate>? updates = null, bool checking = false)
+    {
+        CheckUpdatesButton.IsEnabled = !checking;
+        UpdateResults.Visibility = Visibility.Visible;
+        string prefix = updates is [{ Page: null }, ..] ? "Simulation · " : string.Empty;
+        SettingsUpdateBlock.Text = prefix + message;
+        UpdateProgress.Visibility = checking ? Visibility.Visible : Visibility.Collapsed;
+        AvailableUpdates.ItemsSource = updates;
+
+        var visibility = updates is { Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        TextBlockNewVersion.Visibility = ImageNewVersion.Visibility = visibility;
+        PanelVersion.Background = updates is [{ Channel: UpdateChannel.Stable }, ..] ? Brushes.LemonChiffon : null;
+        UpdateNotification.Text = prefix + updates switch
         {
-            // Apply colour and display icon
-            ImageNewVersion.Visibility = Visibility.Visible;
-            RadialGradientBrush updateBrush = new RadialGradientBrush();
-            updateBrush.GradientOrigin = new Point(0.5, 0.5);
-            updateBrush.GradientStops.Add(new GradientStop(Colors.Yellow, 0.5));
-            updateBrush.GradientStops.Add(new GradientStop(Colors.Gold, 1.0));
-            PanelVersion.Background = updateBrush;
+            [var only] => $"{only.DisplayName} available",
+            [var stable, var preview] => $"{stable.DisplayName} and {preview.DisplayName} available",
+            _ => string.Empty
+        };
+    }
 
-            // Set hyperlink to open release page
-            string uri = NewReleaseUrl;
-            TextBlockNewVersion.Visibility = Visibility.Visible;
-            Hyperlink releasesPage = new Hyperlink { NavigateUri = new Uri(uri) };
-            releasesPage.RequestNavigate += (sender, e) =>
-            {
-                Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
-            };
-            releasesPage.Inlines.Add($"{NewVersion} is available. Click here to open download page.");
+    private void ShowProgramUpdates(object sender, RoutedEventArgs e)
+    {
+        SettingsExpander.IsExpanded = true;
+        ProgramUpdatesPanel.BringIntoView();
+    }
 
-            TextBlockNewVersion.Inlines.Add(releasesPage);
-
-            CheckUpdatesButton.IsEnabled = true;
-            CheckUpdatesButton.Content = "Download page";
-            SettingsUpdateBlock.Text = "Update found.";
-            ImageNewVersionSettings.Visibility = Visibility.Visible;
-            CheckUpdatesButton.Click -= ManualCheckForUpdate;
-            CheckUpdatesButton.Click += (sender, e) =>
-            {
-                Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
-            };
+    private void OpenUpdatePage(object sender, RequestNavigateEventArgs e)
+    {
+        e.Handled = true;
+        try
+        {
+            Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
         }
-        else if (isNewVersionAvailable == UpdateStatusCheck.NoUpdate)
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            CheckUpdatesButton.IsEnabled = true;
-            ImageNewVersionSettings.Visibility = Visibility.Collapsed;
-            SettingsUpdateBlock.Text = "No update found.";
-        }
-        else if (isNewVersionAvailable == UpdateStatusCheck.ErrorChecking)
-        {
-            CheckUpdatesButton.IsEnabled = true;
-            SettingsUpdateBlock.Text = "Error checking.";
+            MessageBox.Show(this, $"Couldn’t open the release page in your browser.\n{e.Uri}",
+                "Program updates", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

@@ -1,5 +1,4 @@
 Immediate (This update):
-- Program update label in side panel is centered instead of left-aligned.
 - Maybe instead of having foldable panels, try tabs?
 - The # column should not be able to be removed.
 - When selecting multiple cells in DataGrid, and then switching focus to another element (search box for example), the unfocused selected cell colour are not very visible.
@@ -36,7 +35,6 @@ Upcoming (Next update):
 - Let users choose a rating system, such as a maximum of 4, 5 or 10 stars.
 - Add an editable collection description to the JSON companion.
 	- Display it under File information in the sidebar.
-- Add version update on the bottom status panel. Maybe an icon or something.
 - Check if Add Today's date is still working. Probably not.
     - This should be a file setting, not global setting. This setting should have a dropdown menu, or a text box to select which column is the data and what date format it accepts.
 - Make list of common collections customisable. User may want to create `musicals`, `concerts` etc.

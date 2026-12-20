@@ -45,6 +45,18 @@ function Invoke-WindowHandler([string]$Name, [object[]]$Arguments) {
     [void]$window.GetType().GetMethod($Name, [Reflection.BindingFlags]'Instance,Public,NonPublic').Invoke($window, $Arguments)
 }
 
+function Start-TestUpdateCheck {
+    # Complete the same asynchronous check as the real button without contacting GitHub.
+    $method = $window.GetType().GetMethod('CheckForUpdatesAsync', [Reflection.BindingFlags]'Instance,NonPublic')
+    $delegateType = $method.GetParameters()[0].ParameterType
+    $resultType = $delegateType.GenericTypeArguments[0].GenericTypeArguments[0]
+    $sourceType = [Threading.Tasks.TaskCompletionSource`1].MakeGenericType($resultType)
+    $source = $sourceType::new()
+    $check = { $source.Task }.GetNewClosure() -as $delegateType
+    [void]$method.Invoke($window, @($check, $true))
+    return $source
+}
+
 function Invoke-Manager([string]$Name, [object[]]$Arguments) {
     [void]$managerType.GetMethod($Name, [Reflection.BindingFlags]'Static,Public,NonPublic').Invoke($null, $Arguments)
 }
@@ -129,6 +141,52 @@ try {
     Assert-True ($placeholder.Visibility -eq [Windows.Visibility]::Visible -and $search.Text -eq '') 'The generic placeholder returns after an empty search loses focus.'
     $window.Hide()
 
+    $updatesPanel = $window.FindName('ProgramUpdatesPanel')
+    $updateButton = $window.FindName('CheckUpdatesButton')
+    $progress = $window.FindName('UpdateProgress')
+    $choices = $window.FindName('AvailableUpdates')
+    $notification = $window.FindName('TextBlockNewVersion')
+    $installed = $window.FindName('InstalledVersionText').Text
+    Assert-True ($installed -eq "Installed $($window.DataContext.InstalledVersion)" -and
+        $window.FindName('UpdateResults').Visibility -eq 'Collapsed') 'The installed version is visible before the first update check.'
+    $pending = Start-TestUpdateCheck
+    Assert-True ($updatesPanel.Header -eq 'Program updates' -and $progress.Visibility -eq 'Visible' -and
+        $progress.IsIndeterminate -and -not $updateButton.IsEnabled -and
+        $window.FindName('SettingsUpdateBlock').Text -eq 'Checking for updates…') 'Checking keeps the heading, shows progress and blocks repeated checks.'
+
+    $updateType = $assembly.GetType('WatchedFilmsTracker.Source.BackgroundServices.AvailableUpdate', $true)
+    $channelType = $assembly.GetType('WatchedFilmsTracker.Source.BackgroundServices.UpdateChannel', $true)
+    $constructor = $updateType.GetConstructors()[0]
+    $offers = [Array]::CreateInstance($updateType, 2)
+    $offers[0] = $constructor.Invoke(@($channelType::Stable, '0.15', $null, [uri]'https://github.com/OskarKamil/WatchedFilmsWPF/releases/tag/0.15'))
+    $offers[1] = $constructor.Invoke(@($channelType::Beta, '0.16', 2, [uri]'https://github.com/OskarKamil/WatchedFilmsWPF/releases/tag/0.16-beta.2'))
+    $pending.SetResult($offers)
+    Pump-Dispatcher
+    $window.FindName('SettingsExpander').IsExpanded = $false
+    Invoke-WindowHandler 'ShowProgramUpdates' @($window, [Windows.RoutedEventArgs]::new())
+    Update-TestLayout 1150
+    Assert-True ($window.FindName('SettingsExpander').IsExpanded -and $notification.Visibility -eq 'Visible' -and
+        $choices.Items.Count -eq 2 -and $updateButton.IsEnabled -and $updateButton.Content -eq 'Check for updates' -and
+        $progress.Visibility -eq 'Collapsed') 'The notification opens both options in Settings and the check button remains reusable.'
+    foreach ($index in 0, 1) {
+        $container = $choices.ItemContainerGenerator.ContainerFromIndex($index)
+        $link = $choices.ItemTemplate.FindName('ReleaseLink', $container)
+        $hint = $choices.ItemTemplate.FindName('ReleaseHint', $container)
+        Assert-True ($link.NavigateUri -eq $offers[$index].Page -and ($hint.Text.Contains('Recommended') -eq ($index -eq 0))) "Release $index links to its own page and only stable is recommended."
+    }
+    $pending = Start-TestUpdateCheck
+    Assert-True ($choices.Items.Count -eq 0 -and $notification.Visibility -eq 'Collapsed' -and
+        $window.FindName('InstalledVersionText').Text -eq $installed) 'A recheck clears stale links and preserves the installed version.'
+    $pending.SetException([IO.IOException]::new('Offline'))
+    Pump-Dispatcher
+    Assert-True ($updateButton.IsEnabled -and $progress.Visibility -eq 'Collapsed' -and
+        $window.FindName('SettingsUpdateBlock').Text.Contains('try again')) 'A failed check offers a retry and clears the progress indicator.'
+    $pending = Start-TestUpdateCheck
+    $pending.SetResult([Array]::CreateInstance($updateType, 0))
+    Pump-Dispatcher
+    Assert-True ($updateButton.IsEnabled -and $progress.Visibility -eq 'Collapsed' -and
+        $window.FindName('SettingsUpdateBlock').Text -eq 'No updates found.') 'An empty result leaves a visible status and an enabled check button.'
+
     foreach ($name in @('buttonAddRecord', 'buttonDeleteFilmRecord', 'buttonClearAll', 'buttonAddColumn',
         'buttoRemoveColumn', 'buttoRenameColumn', 'buttonSave', 'buttonSaveAs', 'buttonRevertChanges')) {
         Assert-True (-not $window.FindName($name).IsEnabled) "No-file startup disables $name."
@@ -143,6 +201,40 @@ try {
     $configuration = $assembly.GetCustomAttributes([Reflection.AssemblyConfigurationAttribute], $false)[0].Configuration
     $expectedVisibility = if ($configuration -eq 'Debug') { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
     Assert-True ($window.FindName('DebugButtonsPanel').Visibility -eq $expectedVisibility) "Table structure debug buttons are $expectedVisibility in $configuration builds."
+    $simulations = $window.FindName('UpdateSimulationPanel')
+    Assert-True ($simulations.Visibility -eq $expectedVisibility) "Update simulations are $expectedVisibility in $configuration builds."
+    if ($configuration -eq 'Debug') {
+        $version = [version]($window.DataContext.InstalledVersion.Split('-')[0])
+        $next = "$($version.Major).$($version.Minor + 1)"
+        $following = "$($version.Major).$($version.Minor + 2)"
+        $nextBeta = "$next Beta 1"
+        if ($window.DataContext.InstalledVersion -match '^([0-9.]+)-beta[.-]?(\d*)$') {
+            $nextBeta = "$($Matches[1]) Beta $([int]$Matches[2] + 1)"
+        }
+        $scenarios = [ordered]@{
+            SimulateStableButton = "$next Stable"
+            SimulateBetaButton = $nextBeta
+            SimulateBothButton = "$next Stable, $following Beta 1"
+        }
+        foreach ($scenario in $scenarios.Keys) {
+            $button = $window.FindName($scenario)
+            $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+            Assert-True (-not $simulations.IsEnabled -and -not $updateButton.IsEnabled -and
+                $progress.Visibility -eq 'Visible' -and $choices.Items.Count -eq 0) "$scenario runs through the normal checking state."
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            while (-not $updateButton.IsEnabled -and $timer.Elapsed.TotalSeconds -lt 5) { Pump-Dispatcher }
+            Update-TestLayout 1150
+            $names = ($choices.Items | ForEach-Object DisplayName) -join ', '
+            Assert-True ($names -ceq $scenarios[$scenario] -and $simulations.IsEnabled -and
+                $window.FindName('SettingsUpdateBlock').Text.StartsWith('Simulation') -and
+                $window.FindName('UpdateNotification').Text.StartsWith('Simulation')) "$scenario displays the expected simulated release choices."
+            for ($index = 0; $index -lt $choices.Items.Count; $index++) {
+                $container = $choices.ItemContainerGenerator.ContainerFromIndex($index)
+                $link = $choices.ItemTemplate.FindName('ReleaseLink', $container)
+                Assert-True (-not $link.IsEnabled -and $null -eq $link.NavigateUri) 'Simulated releases have no active download links.'
+            }
+        }
+    }
     $saveAll = $window.FindName('buttonSaveAll')
     $saveAllIcon = $saveAll.Content.Children[0]
     Assert-True (-not $saveAll.IsEnabled -and $saveAllIcon.Opacity -eq 0.5) 'Save All starts disabled with a dimmed icon.'

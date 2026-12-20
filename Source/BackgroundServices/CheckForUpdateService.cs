@@ -1,87 +1,155 @@
-﻿using System.Diagnostics;
+﻿using System.IO;
 using System.Text.RegularExpressions;
 using Octokit;
 
 namespace WatchedFilmsTracker.Source.BackgroundServices;
 
+internal enum UpdateChannel
+{
+    Stable,
+    Beta,
+    Preview
+}
+
+internal sealed record AvailableUpdate(UpdateChannel Channel, string Version, int? BetaNumber, Uri? Page)
+{
+    public string DisplayName => BetaNumber.HasValue ? $"{Version} Beta {BetaNumber}" : $"{Version} {Channel}";
+}
+
 internal static class CheckForUpdateService
 {
-    public enum UpdateStatusCheck
-    {
-        NoUpdate,
-        UpdateAvailable,
-        ErrorChecking
-    }
-
+    // Keep historic two- and four-part versions and compact beta tags such as 0.16beta2.
     private static readonly Regex VersionPattern = new(
-        @"\A[vV]?(?<version>[0-9]+\.[0-9]+(?:\.[0-9]+){0,2})(?:-(?<prerelease>[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\z",
-        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+        @"\Av?(?<number>[0-9]+\.[0-9]+(?:\.[0-9]+){0,2})" +
+        @"(?:-?(?<beta>beta(?:[.-]?(?<iteration>[0-9]+))?)|-(?<other>[0-9a-z-]+(?:\.[0-9a-z-]+)*))?" +
+        @"(?:\+[0-9a-z-]+(?:\.[0-9a-z-]+)*)?\z",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
-    public static Version NewVersion { get; private set; } = new(0, 0);
-
-    public static string NewReleaseUrl { get; private set; } = string.Empty;
-
-    public static UpdateStatusCheck UpdateStatus { get; private set; }
-
-    public static async Task<UpdateStatusCheck> IsNewerVersionOnGitHubAsync()
+    public static async Task<IReadOnlyList<AvailableUpdate>> CheckAsync()
     {
         var client = new GitHubClient(new ProductHeaderValue("WatchedFilmsWPF"));
-        NewReleaseUrl = string.Empty;
-        try
-        {
-            // GetLatest deliberately checks stable releases only.
-            var releaseOnGitHub = await client.Repository.Release.GetLatest("OskarKamil", "WatchedFilmsWPF");
-            Debug.WriteLine($"Latest GitHub release: {releaseOnGitHub.TagName} - {releaseOnGitHub.Name}");
+        client.SetRequestTimeout(TimeSpan.FromSeconds(15));
+        var releases = await client.Repository.Release.GetAll("OskarKamil", "WatchedFilmsWPF");
+        return SelectUpdates(ProgramInformation.Version, releases);
+    }
 
-            UpdateStatus = GetUpdateStatus(ProgramInformation.Version, releaseOnGitHub.TagName);
-            if (UpdateStatus == UpdateStatusCheck.UpdateAvailable)
+    internal static IReadOnlyList<AvailableUpdate> SelectUpdates(string currentVersion, IEnumerable<Release> releases)
+    {
+        var current = ParseVersion(currentVersion) ?? throw new InvalidDataException("Invalid installed version.");
+        var candidates = new List<(ReleaseVersion Version, Uri? Page)>();
+        bool hasPublishedReleases = false;
+        foreach (var release in releases)
+        {
+            if (release.Draft)
+                continue;
+
+            hasPublishedReleases = true;
+            if (ParseVersion(release.TagName, release.Prerelease) is not { } version ||
+                !Uri.TryCreate(release.HtmlUrl, UriKind.Absolute, out var page) ||
+                page.Scheme != Uri.UriSchemeHttps || page.Host != "github.com")
+                continue;
+
+            candidates.Add((version, page));
+        }
+
+        if (hasPublishedReleases && candidates.Count == 0)
+            throw new InvalidDataException("No GitHub release could be read.");
+
+        return ChooseUpdates(current, candidates);
+    }
+
+#if DEBUG
+    internal static IReadOnlyList<AvailableUpdate> Simulate(string currentVersion, bool stable, bool beta)
+    {
+        var current = ParseVersion(currentVersion) ?? throw new InvalidDataException("Invalid installed version.");
+        var candidates = new List<(ReleaseVersion Version, Uri? Page)>();
+        int nextMinor = current.Number.Minor + 1;
+        if (stable)
+            candidates.Add((ParseVersion($"{current.Number.Major}.{nextMinor}")!, null));
+
+        if (beta)
+        {
+            // With both choices, advance another minor so the stable release doesn't supersede the beta.
+            string tag = !stable && current.Stage == Stage.Beta
+                ? $"{current.NumberText}-beta.{(current.Iteration ?? 0) + 1}"
+                : $"{current.Number.Major}.{(stable ? nextMinor + 1 : nextMinor)}-beta.1";
+            candidates.Add((ParseVersion(tag)!, null));
+        }
+
+        return ChooseUpdates(current, candidates);
+    }
+#endif
+
+    private static IReadOnlyList<AvailableUpdate> ChooseUpdates(ReleaseVersion current,
+        List<(ReleaseVersion Version, Uri? Page)> candidates)
+    {
+        // A beta stops being useful once the same version (or a newer one) is stable.
+        var updates = new List<AvailableUpdate>(2);
+        var baseline = current.Key;
+        foreach (var stage in new[] { Stage.Stable, Stage.Beta })
+        {
+            var (version, page) = candidates.Where(item => item.Version.Stage == stage)
+                .OrderByDescending(item => item.Version.Key).FirstOrDefault();
+            if (version == null || version.Key.CompareTo(baseline) <= 0)
+                continue;
+
+            updates.Add(new AvailableUpdate(version.Channel, version.NumberText, version.Iteration, page));
+            baseline = version.Key;
+        }
+
+        return updates;
+    }
+
+    private static ReleaseVersion? ParseVersion(string? tag, bool prerelease = false)
+    {
+        Match match = VersionPattern.Match(tag ?? string.Empty);
+        string numberText = match.Groups["number"].Value;
+        if (!match.Success || !Version.TryParse(numberText, out var number))
+            return null;
+
+        number = new Version(number.Major, number.Minor, Math.Max(0, number.Build), Math.Max(0, number.Revision));
+        if (match.Groups["beta"].Success)
+        {
+            int? iteration = null;
+            if (match.Groups["iteration"].Success)
             {
-                TryParseVersion(releaseOnGitHub.TagName, out var releaseVersion, out _);
-                NewVersion = releaseVersion;
-                NewReleaseUrl = releaseOnGitHub.HtmlUrl;
+                if (!int.TryParse(match.Groups["iteration"].Value, out int parsed))
+                    return null;
+                iteration = parsed;
             }
 
-            return UpdateStatus;
+            return new ReleaseVersion(numberText, number, Stage.Beta, iteration, UpdateChannel.Beta);
         }
-        catch (Exception ex)
+
+        if (match.Groups["other"].Success)
         {
-            Debug.WriteLine($"An error occurred while checking for the latest release: {ex.Message}");
-            return UpdateStatus = UpdateStatusCheck.ErrorChecking;
+            string label = match.Groups["other"].Value.Split('.')[0].ToLowerInvariant();
+            var stage = label is "dev" or "snapshot" or "alpha" ? Stage.Development : Stage.OtherPrerelease;
+            return new ReleaseVersion(numberText, number, stage, null, UpdateChannel.Preview);
         }
+
+        // GitHub can mark a numeric tag as a prerelease without identifying it as a beta.
+        return prerelease
+            ? new ReleaseVersion(numberText, number, Stage.Beta, null, UpdateChannel.Preview)
+            : new ReleaseVersion(numberText, number, Stage.Stable, null, UpdateChannel.Stable);
     }
 
-    /// <summary>Compares the current build with a stable release, including historic two-part tags.</summary>
-    internal static UpdateStatusCheck GetUpdateStatus(string? currentVersion, string? stableReleaseTag)
+    // Compare installed development builds too, but only offer stable and public beta/preview releases.
+    private enum Stage
     {
-        if (!TryParseVersion(currentVersion, out var current, out bool currentIsPrerelease) ||
-            !TryParseVersion(stableReleaseTag, out var release, out bool releaseIsPrerelease) ||
-            releaseIsPrerelease)
-            return UpdateStatusCheck.ErrorChecking;
-
-        int comparison = NormalizeVersion(release).CompareTo(NormalizeVersion(current));
-        return comparison > 0 || (comparison == 0 && currentIsPrerelease)
-            ? UpdateStatusCheck.UpdateAvailable
-            : UpdateStatusCheck.NoUpdate;
+        Development,
+        Beta,
+        OtherPrerelease,
+        Stable
     }
 
-    private static bool TryParseVersion(string? value, out Version version, out bool isPrerelease)
+    private sealed record ReleaseVersion(
+        string NumberText,
+        Version Number,
+        Stage Stage,
+        int? Iteration,
+        UpdateChannel Channel)
     {
-        version = new Version(0, 0);
-        isPrerelease = false;
-        if (string.IsNullOrWhiteSpace(value))
-            return false;
-
-        Match match = VersionPattern.Match(value);
-        if (!match.Success || !Version.TryParse(match.Groups["version"].Value, out var parsed))
-            return false;
-
-        version = parsed;
-        isPrerelease = match.Groups["prerelease"].Success;
-        return true;
-    }
-
-    private static Version NormalizeVersion(Version version)
-    {
-        return new Version(version.Major, version.Minor, Math.Max(0, version.Build), Math.Max(0, version.Revision));
+        public (Version, Stage, int?) Key => (Number, Stage, Iteration);
     }
 }

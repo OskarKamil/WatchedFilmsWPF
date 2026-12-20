@@ -85,11 +85,12 @@ git clone https://github.com/OskarKamil/WatchedFilmsWPF.git
 
 ### 3. Updating the Application
 
-- Navigate to the Releases section on GitHub.
-- Click on the latest release.
-- Download the new executable file (.exe).
-- Copy the new executable file into your program directory, replacing the old one.
-- Optionally, copy the new ExampleFile.txt and ReadMe.txt files if there are updates to these documents.
+Open **Settings → Program updates** and select **Check for updates**. You can also enable **Check for updates
+on startup**. When an update is available, the notification at the bottom of the window opens the same panel.
+
+Choose **Stable** for everyday use. If a newer beta or preview is available, you can choose it separately for
+testing. Select **View on GitHub** beside the version you want to read the release notes and download the update.
+Close the app before replacing the program files. Keep your settings and collection files.
 
 ## Contributing
 

@@ -68,13 +68,26 @@ published build should have a unique version. Debug/Release configuration does n
 The SDK may append a Git revision as `+build-metadata` to the informational version. It remains embedded for
 diagnostics; `ProgramInformation.Version` omits that metadata and preserves the prerelease suffix.
 
-The update checker continues to check stable GitHub releases only. It accepts historic two-/four-part numeric tags
-and optional `v` prefixes, treats omitted numeric components as zero, and recognizes a stable release as newer than
-a prerelease with the same numeric version. It uses GitHub's supplied release URL for downloads.
-Run its offline comparisons after building:
+The update checker reads published GitHub releases and offers the newest stable version first. It also offers a
+beta if it is newer than both the installed build and the stable release. A stable release supersedes a beta with
+the same numeric version. The checker accepts historic two- and four-part tags, optional `v` prefixes and compact
+beta tags such as `0.16beta`. Omitted numeric components count as zero. Beta numbers sort numerically, so
+`0.16.0-beta.10` follows `0.16.0-beta.2`.
+
+A numeric tag marked as a prerelease on GitHub appears as **Preview**. Other suffixes such as `-alpha.1`, `-rc.1`
+and `-snapshot` are recognised on installed builds and excluded from the offers. Each choice links to its own
+GitHub release page. Startup checks use the same selection rules as manual checks.
+
+Debug builds include **Stable only**, **Beta only** and **Both** under **Settings → Program updates**. These
+checks run offline and disable the download links. From 0.15, the individual checks simulate 0.16 Stable or
+0.16 Beta 1. **Both** offers 0.16 Stable and 0.17 Beta 1. On an installed beta, **Beta only** advances its
+beta number.
+
+After building, run the offline version comparisons and main window checks.
 
 ```powershell
 pwsh -NoProfile -File Verification/VerifyUpdateVersions.ps1
+pwsh -NoProfile -STA -File Verification/VerifyMainWindow.ps1
 ```
 
 The C# equivalent of a Java package is a namespace; a NuGet package is a distributable dependency. .NET namespaces

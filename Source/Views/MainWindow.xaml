@@ -21,6 +21,34 @@
             </Style.Triggers>
         </Style>
 
+        <DataTemplate x:Key="UpdateReleaseTemplate">
+            <StackPanel Margin="0,8,0,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Margin="6,0,0,0">
+                        <Hyperlink x:Name="ReleaseLink" NavigateUri="{Binding Page}" ToolTip="{Binding Page}"
+                                   Foreground="#143D81" RequestNavigate="OpenUpdatePage"
+                                   AutomationProperties.Name="{Binding DisplayName, StringFormat='View {0} on GitHub'}">
+                            View on GitHub
+                        </Hyperlink>
+                    </TextBlock>
+                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding DisplayName}" />
+                </DockPanel>
+                <TextBlock x:Name="ReleaseHint" FontSize="11" Foreground="#454555" TextWrapping="Wrap"
+                           Text="For testing. May contain bugs." />
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Channel}" Value="Stable">
+                    <Setter TargetName="ReleaseHint" Property="Text" Value="Recommended for everyday use." />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Page}" Value="{x:Null}">
+                    <Setter TargetName="ReleaseLink" Property="IsEnabled" Value="False" />
+                    <Setter TargetName="ReleaseLink" Property="Foreground" Value="DimGray" />
+                    <Setter TargetName="ReleaseLink" Property="ToolTip" Value="Simulated release. No download page." />
+                    <Setter TargetName="ReleaseLink" Property="ToolTipService.ShowOnDisabled" Value="True" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <DataTemplate x:Key="ColumnItemTemplate">
             <StackPanel Orientation="Vertical"
                         Margin="3">
@@ -261,10 +289,6 @@
                                                   Click="CheckBoxLastFilmPosition">
                                             <TextBlock Text="Scroll to the bottom of list" />
                                         </CheckBox>
-                                        <CheckBox x:Name="checkboxCheckForUpdatesStartup"
-                                                  Click="CheckBoxUpdateStartup">
-                                            <TextBlock Text="Check for updates" />
-                                        </CheckBox>
                                         <CheckBox x:Name="checkboxReopenLastFiles"
                                                   ToolTip="Reopen the saved files from your previous session. New collections are included after you save them."
                                                   Click="CheckBoxReopenFilesLastSession">
@@ -286,35 +310,44 @@
                                             Click="ResetColumnsWidthAndOrder"
                                             VerticalAlignment="Center" />
                                 </Grid>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <DockPanel>
-                                        <Image x:Name="ImageNewVersionSettings"
-                                               Source="\Assets\ButtonIcons\newVersion.png"
-                                               Stretch="None"
-                                               RenderOptions.BitmapScalingMode="NearestNeighbor"
-                                               RenderOptions.EdgeMode="Aliased"
-                                               Margin="0,0,5,0"
-                                               VerticalAlignment="Center"
-                                               HorizontalAlignment="Center"
-                                               Visibility="Collapsed" />
-                                        <TextBlock x:Name="SettingsUpdateBlock"
-                                                   Text="Program update"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"
-                                                   TextWrapping="Wrap" />
-                                    </DockPanel>
-                                    <Button x:Name="CheckUpdatesButton"
-                                            Content="Check for updates"
-                                            VerticalAlignment="Center"
-                                            HorizontalAlignment="Right"
-                                            Click="ManualCheckForUpdate"
-                                            Grid.Column="1" Margin="6,0,0,0"
-                                            Grid.RowSpan="1" />
-                                </Grid>
+                                <GroupBox x:Name="ProgramUpdatesPanel" Header="Program updates">
+                                    <StackPanel Margin="3">
+                                        <DockPanel>
+                                            <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Right"
+                                                    Content="Check for updates" Click="ManualCheckForUpdate"
+                                                    Padding="7,3" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="InstalledVersionText" VerticalAlignment="Center"
+                                                       Text="{Binding InstalledVersion, StringFormat='Installed {0}'}" />
+                                        </DockPanel>
+                                        <CheckBox x:Name="checkboxCheckForUpdatesStartup" Margin="0,6,0,0"
+                                                  Click="CheckBoxUpdateStartup">
+                                            <TextBlock Text="Check for updates on startup" />
+                                        </CheckBox>
+                                        <GroupBox x:Name="UpdateSimulationPanel" Header="Simulate update check (Debug)"
+                                                  Visibility="Collapsed" Margin="0,6,0,0"
+                                                  IsEnabled="{Binding IsEnabled, ElementName=CheckUpdatesButton}"
+                                                  ToolTip="Simulate releases offline. Download links stay disabled.">
+                                            <UniformGrid Columns="3">
+                                                <Button x:Name="SimulateStableButton" Padding="3" Content="Stable only" />
+                                                <Button x:Name="SimulateBetaButton" Padding="3" Margin="4,0"
+                                                        Content="Beta only" />
+                                                <Button x:Name="SimulateBothButton" Padding="3" Content="Both" />
+                                            </UniformGrid>
+                                        </GroupBox>
+                                        <Border x:Name="UpdateResults" Visibility="Collapsed"
+                                                Margin="0,8,0,0" Padding="0,6,0,0"
+                                                BorderThickness="0,1,0,0" BorderBrush="#36000000">
+                                            <StackPanel>
+                                                <TextBlock x:Name="SettingsUpdateBlock" TextAlignment="Left"
+                                                           AutomationProperties.LiveSetting="Polite" />
+                                                <ProgressBar x:Name="UpdateProgress" Height="4" Margin="0,5,0,0"
+                                                             IsIndeterminate="True" Visibility="Collapsed" />
+                                                <ItemsControl x:Name="AvailableUpdates"
+                                                              ItemTemplate="{StaticResource UpdateReleaseTemplate}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </GroupBox>
                             </StackPanel>
                         </GroupBox>
                     </Expander>
@@ -556,7 +589,7 @@
                                 </StackPanel>
                                 <Button.ContextMenu>
                                     <ContextMenu>
-                                        <MenuItem Header="Check for updates" />
+                                        <MenuItem Header="Check for updates" Click="ManualCheckForUpdate" />
                                         <MenuItem Header="Open GitHub page" />
                                         <MenuItem Header="Open project page" />
                                     </ContextMenu>
@@ -788,7 +821,12 @@
                            Visibility="Collapsed"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
-                           Margin="0,0,5,0" />
+                           Margin="0,0,5,0">
+                    <Hyperlink Click="ShowProgramUpdates" Foreground="#143D81"
+                               ToolTip="View available releases in Settings">
+                        <Run x:Name="UpdateNotification" />
+                    </Hyperlink>
+                </TextBlock>
             </StackPanel>
             <Label x:Name="LabelAuthor"
                    DockPanel.Dock="Right"
