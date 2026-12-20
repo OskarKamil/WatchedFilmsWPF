@@ -1,5 +1,5 @@
 param(
-    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net8.0-windows7.0\WatchedFilmsTracker.dll')
+    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net11.0-windows\win-x64\WatchedFilmsTracker.dll')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,7 +33,7 @@ try {
     }
 
     [WatchedFilmsTracker.Source.Managers.SettingsManager]::LoadDefaultSettings()
-    $file = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new($path)
+    $file = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new($path)
     $before = $file.CreateStatisticsSnapshot()
     $file.Delimiter = ';'
     $after = $file.CreateStatisticsSnapshot()
@@ -43,7 +43,7 @@ try {
     [void]$file.Save()
     $saved = [IO.File]::ReadAllText($jsonPath) | ConvertFrom-Json
     Assert-True ($saved.delimiter -eq ';') 'Selected delimiter is stored in the JSON companion.'
-    $reopened = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new($path)
+    $reopened = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new($path)
     Assert-True ($reopened.Delimiter -eq ';' -and $reopened.CreateStatisticsSnapshot().Rows[0][1] -eq $before.Rows[0][1]) 'Reopening honors the saved delimiter and record data.'
 }
 finally {

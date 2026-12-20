@@ -9,11 +9,22 @@ public sealed class CommonCollectionType
     public List<string> DefaultColumnHeaders { get; init; } = new();
     public string Name { get; init; } = "Other";
 
+    public BitmapImage IconSource
+    {
+        get
+        {
+            string iconName = CommonCollections.CommonCollectionsSet.TryGetValue(Name, out CommonCollectionType? known)
+                ? known.Name.ToLowerInvariant()
+                : "other";
+            return new BitmapImage(new Uri($"pack://application:,,,/Assets/TabIcons/{iconName}.png"));
+        }
+    }
+
     public Image GetIconImage()
     {
         Image image = new Image
         {
-            Source = GetIconImageSource(),
+            Source = IconSource,
             Stretch = Stretch.None
         };
 
@@ -21,19 +32,5 @@ public sealed class CommonCollectionType
         RenderOptions.SetEdgeMode(image, EdgeMode.Aliased);
 
         return image;
-    }
-
-    private string GetIconImageFilepath()
-    {
-        string iconName = CommonCollections.CommonCollectionsSet.TryGetValue(Name, out CommonCollectionType? known)
-            ? known.Name.ToLowerInvariant()
-            : "other";
-        return $"pack://application:,,,/Assets/TabIcons/{iconName}.png";
-    }
-
-    public BitmapImage GetIconImageSource()
-    {
-        var uri = new Uri(GetIconImageFilepath(), UriKind.Absolute);
-        return new BitmapImage(uri);
     }
 }

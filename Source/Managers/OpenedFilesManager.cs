@@ -198,7 +198,7 @@ internal static class OpenedFilesManager
             return;
         int index = OpenedFiles.IndexOf(file);
         if (index >= 0 && GetImageFromTab(TabsOfOpenedFiles[index]) is { } image)
-            image.Source = e.NewCommonCollectionType.GetIconImageSource();
+            image.Source = e.NewCommonCollectionType.IconSource;
     }
 
     private static void UpdateTabText(object? sender, EventArgs e)

@@ -37,7 +37,6 @@ public partial class MainWindow : Window
         Closing += MainWindow_Closing; // override closing window
 
         NewFileActionPrepareContextMenu();
-        CurrentlyOpenedFilePrepareContextMenu();
         DelimiterComboBox.ItemsSource = DelimiterOptions.All;
 
         //SETTINGS
@@ -134,7 +133,6 @@ public partial class MainWindow : Window
         UpdateCollectionActions(GetCurrentlyOpenedTabWorkingTextFile());
         UpdateStageTitle();
         UpdateFileInformation();
-        UpdateCommonCollectionElements(null, null);
     }
 
     protected override void OnClosed(EventArgs e)
@@ -225,6 +223,17 @@ public partial class MainWindow : Window
             collectionFile.Delimiter = delimiter;
     }
 
+    private void CollectionTypeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isUpdatingFileInformation || CollectionTypeComboBox.SelectedItem is not CommonCollectionType type ||
+            GetCurrentlyOpenedTabWorkingTextFile() is not CollectionFile collectionFile ||
+            collectionFile.CommonCollectionType == type)
+            return;
+
+        collectionFile.CommonCollectionType = type;
+        collectionFile.NotifyMetadataChanged();
+    }
+
     private void UseJsonCompanionCheckBox_Click(object sender, RoutedEventArgs e)
     {
         CollectionFile? collectionFile = GetCurrentlyOpenedTabWorkingTextFile();
@@ -283,12 +292,6 @@ public partial class MainWindow : Window
         // A blank row must be visible for the grid to select it and begin editing.
         searchTextBox.Clear();
         collection.CollectionOfRecords.AddEmptyRecordToList();
-    }
-
-    private void ButtonCurrentFileCollectionType_Click(object sender, RoutedEventArgs e)
-    {
-        Button button = sender as Button;
-        button.ContextMenu.IsOpen = true;
     }
 
     private void ButtonNewFile_Click(object sender, RoutedEventArgs e)
@@ -380,34 +383,6 @@ public partial class MainWindow : Window
     private void ClearAll(object sender, RoutedEventArgs e)
     {
         GetCurrentlyOpenedTabWorkingTextFile()?.CollectionOfRecords.DeleteAllRecords();
-    }
-
-    private void CurrentlyOpenedFilePrepareContextMenu()
-    {
-        ContextMenu contextMenu = new ContextMenu();
-
-        foreach (CommonCollectionType commonCollection in CommonCollections.GetAllCollectionsAlphabetically())
-        {
-            MenuItem menuItem = new MenuItem
-            {
-                Header = commonCollection.Name,
-                Icon = commonCollection.GetIconImage(),
-                Tag = commonCollection.Name,
-                IsCheckable = true
-            };
-
-            menuItem.Click += (sender, e) =>
-            {
-                CollectionFile? collectionFile = GetCurrentlyOpenedTabWorkingTextFile();
-                if (collectionFile == null)
-                    return;
-                collectionFile.CommonCollectionType = commonCollection;
-                collectionFile.NotifyMetadataChanged();
-            };
-            contextMenu.Items.Add(menuItem);
-        }
-
-        ButtonCurrentFileCollectionType.ContextMenu = contextMenu;
     }
 
     private void DEBUG_MakeAllColumnsText(object sender, RoutedEventArgs e)
@@ -742,7 +717,7 @@ public partial class MainWindow : Window
 
             collection.ContentChanged += CollectionFileContentChanged;
             collection.UnsavedChangesChanged += CollectionFileUnsavedChangesChanged;
-            collection.CommonCollectionTypeChanged += UpdateCommonCollectionElements;
+            collection.CommonCollectionTypeChanged += CollectionFileMetadataChanged;
             collection.MetadataChanged += CollectionFileMetadataChanged;
             collection.MetadataReplaced += CollectionFileReloadedOrSaved;
             collection.FileSaved += CollectionFileReloadedOrSaved;
@@ -759,7 +734,7 @@ public partial class MainWindow : Window
     {
         collection.ContentChanged -= CollectionFileContentChanged;
         collection.UnsavedChangesChanged -= CollectionFileUnsavedChangesChanged;
-        collection.CommonCollectionTypeChanged -= UpdateCommonCollectionElements;
+        collection.CommonCollectionTypeChanged -= CollectionFileMetadataChanged;
         collection.MetadataChanged -= CollectionFileMetadataChanged;
         collection.MetadataReplaced -= CollectionFileReloadedOrSaved;
         collection.FileSaved -= CollectionFileReloadedOrSaved;
@@ -794,19 +769,6 @@ public partial class MainWindow : Window
             };
     }
 
-    private void UpdateCommonCollectionElements(object? sender, CollectionFile.CommonCollectionTypeChangedEventArgs? e)
-    {
-        CollectionFile? collectionFile = GetCurrentlyOpenedTabWorkingTextFile();
-        TextBlockCurrentFileCollectionType.Text = collectionFile?.CommonCollectionType.Name ?? "Other";
-        ImageCurrentFileCollectionType.Source =
-            (collectionFile?.CommonCollectionType ?? CommonCollections.Resolve("Other")).GetIconImageSource();
-
-        if (ButtonCurrentFileCollectionType.ContextMenu != null)
-            foreach (MenuItem item in ButtonCurrentFileCollectionType.ContextMenu.Items.OfType<MenuItem>())
-                item.IsChecked = string.Equals(item.Tag as string,
-                    collectionFile?.CommonCollectionType.Name, StringComparison.OrdinalIgnoreCase);
-    }
-
     private void UpdateFileInformation()
     {
         CollectionFile? collectionFile = GetCurrentlyOpenedTabWorkingTextFile();
@@ -815,6 +777,12 @@ public partial class MainWindow : Window
         {
             TextBoxFilePath.Text = collectionFile?.Filepath ?? string.Empty;
             DelimiterComboBox.SelectedValue = collectionFile?.Delimiter;
+
+            CommonCollectionType? type = collectionFile?.CommonCollectionType;
+            var types = CommonCollections.GetAllCollectionsAlphabetically();
+            // Keep a custom type from this file selectable without adding it to other collections.
+            CollectionTypeComboBox.ItemsSource = type != null && !types.Contains(type) ? types.Append(type) : types;
+            CollectionTypeComboBox.SelectedItem = type;
         }
         finally
         {

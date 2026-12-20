@@ -133,45 +133,41 @@
                                     </GroupBox>
                                 </StackPanel>
                                 <Grid Margin="4,3">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="8" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Delimiter:" VerticalAlignment="Center" Margin="0,0,4,0" />
-                                    <ComboBox x:Name="DelimiterComboBox" Grid.Column="1"
-                                              MinWidth="0" DisplayMemberPath="DisplayName"
+                                    <Label Content="Delimiter" Target="{Binding ElementName=DelimiterComboBox}"
+                                           Padding="0,0,0,2" />
+                                    <ComboBox x:Name="DelimiterComboBox" Grid.Row="1"
+                                              DisplayMemberPath="DisplayName"
                                               SelectedValuePath="Value"
                                               SelectionChanged="DelimiterComboBox_SelectionChanged"
                                               ToolTip="Delimiter used when saving this collection." />
-                                    <TextBlock Grid.Column="2" Text="Collection type:" Margin="8,0,4,0"
-                                               VerticalAlignment="Center" />
-                                    <Button x:Name="ButtonCurrentFileCollectionType" Grid.Column="3"
-                                            HorizontalAlignment="Stretch"
-                                            HorizontalContentAlignment="Stretch"
-                                            VerticalAlignment="Center"
-                                            Click="ButtonCurrentFileCollectionType_Click">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Image x:Name="ImageCurrentFileCollectionType"
-                                                   Source="/Assets/TabIcons/other.png"
-                                                   Style="{StaticResource ActionIconStyle}"
-                                                   Stretch="None"
-                                                   RenderOptions.BitmapScalingMode="NearestNeighbor"
-                                                   RenderOptions.EdgeMode="Aliased" />
-                                            <TextBlock x:Name="TextBlockCurrentFileCollectionType" Grid.Column="1"
-                                                       Text="Other"
-                                                       Margin="3,0,0,0" TextTrimming="CharacterEllipsis"
-                                                       TextWrapping="NoWrap"
-                                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                                                       HorizontalAlignment="Left"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </Button>
+                                    <Label Grid.Column="2" Content="Collection type"
+                                           Target="{Binding ElementName=CollectionTypeComboBox}" Padding="0,0,0,2" />
+                                    <ComboBox x:Name="CollectionTypeComboBox" Grid.Row="1" Grid.Column="2"
+                                              TextSearch.TextPath="Name"
+                                              SelectionChanged="CollectionTypeComboBox_SelectionChanged">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel>
+                                                    <Image Source="{Binding IconSource}" Stretch="None"
+                                                           RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                                           RenderOptions.EdgeMode="Aliased" />
+                                                    <TextBlock Text="{Binding Name}" Margin="4,0,0,0"
+                                                               VerticalAlignment="Center" TextWrapping="NoWrap"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding Name}" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
                                 </Grid>
                                 <StackPanel DataContext="{Binding DataContext, ElementName=CollectionStatisticsPanel}"
                                             Margin="4,8,4,4">

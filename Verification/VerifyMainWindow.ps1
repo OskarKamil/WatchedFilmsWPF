@@ -49,6 +49,14 @@ function Invoke-Manager([string]$Name, [object[]]$Arguments) {
     [void]$managerType.GetMethod($Name, [Reflection.BindingFlags]'Static,Public,NonPublic').Invoke($null, $Arguments)
 }
 
+function Invoke-ComboBoxItemClick([Windows.Controls.ComboBoxItem]$Item) {
+    $click = [Windows.Input.MouseButtonEventArgs]::new(
+        [Windows.Input.Mouse]::PrimaryDevice, [Environment]::TickCount, [Windows.Input.MouseButton]::Left)
+    $click.RoutedEvent = [Windows.UIElement]::MouseLeftButtonUpEvent
+    $Item.RaiseEvent($click)
+    Pump-Dispatcher
+}
+
 function Update-TestLayout([int]$Width = 1250) {
     for ($pass = 0; $pass -lt 3; $pass++) {
         Pump-Dispatcher
@@ -147,9 +155,9 @@ try {
     Assert-True ($window.Title.Contains($programName) -and $window.Title.Contains('New File')) 'Creating a collection updates the title while retaining the application name.'
     Assert-True ($window.FindName('buttonAddRecord').IsEnabled -and $window.FindName('buttonAddColumn').IsEnabled) 'An open empty collection enables adding rows and columns.'
     Assert-SelectionActions $false 'Selection actions remain disabled until cells are selected.'
-    Assert-True ($window.FindName('TextBlockCurrentFileCollectionType').Text -eq 'Films') 'The known collection type is displayed correctly.'
-    $selectedMenuItems = @($window.FindName('ButtonCurrentFileCollectionType').ContextMenu.Items | Where-Object IsChecked)
-    Assert-True ($selectedMenuItems.Count -eq 1 -and $selectedMenuItems[0].Header -eq 'Films') 'The collection-type menu checks the actual known type.'
+    $collectionType = $window.FindName('CollectionTypeComboBox')
+    Assert-True ($collectionType -is [Windows.Controls.ComboBox] -and $collectionType.SelectedItem -eq $films -and
+        $collectionType.Text -eq 'Films') 'The collection type dropdown displays the active type.'
 
     $delimiter = $window.FindName('DelimiterComboBox')
     Assert-True ($delimiter -is [Windows.Controls.ComboBox] -and $delimiter.Items.Count -ge 4) 'File information provides a delimiter dropdown.'
@@ -170,6 +178,25 @@ try {
         $window.FindName($name).IsExpanded = $true
     }
     $window.FindName('CollectionStatisticsPanel').FindName('StatisticsEditorExpander').IsExpanded = $true
+    Update-TestLayout
+
+    # Lay out the popup offscreen so clicks reach the actual WPF item containers.
+    $popup = $collectionType.Template.FindName('PART_Popup', $collectionType).Child
+    $popup.Measure([Windows.Size]::new($collectionType.ActualWidth, 400))
+    $popup.Arrange([Windows.Rect]::new(0, 0, $collectionType.ActualWidth, 400))
+    $popup.UpdateLayout()
+    $filmsItem = $collectionType.ItemContainerGenerator.ContainerFromItem($films)
+    $comicsItem = $collectionType.ItemContainerGenerator.ContainerFromItem(
+        [WatchedFilmsTracker.Source.Models.CommonCollections]::Resolve('Comics'))
+    Invoke-ComboBoxItemClick $filmsItem
+    Assert-True ($filmsItem.IsSelected -and -not $newFile.HasUnsavedChanges) 'Reselecting the current type keeps it selected and the file clean.'
+    Invoke-ComboBoxItemClick $comicsItem
+    Assert-True ($comicsItem.IsSelected -and -not $filmsItem.IsSelected -and $newFile.Metadata.CollectionType -eq 'Comics' -and
+        $newFile.HasUnsavedChanges) 'Changing the type moves the selection and updates the file metadata.'
+    Invoke-ComboBoxItemClick $comicsItem
+    Assert-True ($comicsItem.IsSelected -and $collectionType.Text -eq 'Comics') 'Clicking the same type again keeps the selected item highlighted.'
+    $delimiter.SelectedValue = ';'
+    Assert-True ($newFile.Delimiter -eq ';' -and $delimiter.Text -eq 'Semicolon (;)') 'The semicolon option updates the active collection.'
     $pathBoxes = @($window.FindName('TextBoxFilePath'), $jsonPathBox)
     $longPath = 'C:\A folder with spaces\' + ('verylongpathsegment' * 20) + '\My films.csv'
     foreach ($box in $pathBoxes) { $box.SetCurrentValue([Windows.Controls.TextBox]::TextProperty, $longPath) }
@@ -178,12 +205,20 @@ try {
         Update-TestLayout $width
         Assert-True ([Math]::Abs($sidebar.ActualWidth - 340) -lt 0.1) "The sidebar stays 340 px wide in a $width px window with all panels expanded."
         Assert-True ($sidebar.ExtentWidth -le $sidebar.ViewportWidth + 1) 'Expanded content cannot increase the sidebar width.'
+        foreach ($combo in @($delimiter, $collectionType)) {
+            $availableWidth = $combo.ActualWidth
+            $combo.Measure([Windows.Size]::new([double]::PositiveInfinity, [double]::PositiveInfinity))
+            Assert-True ($availableWidth -ge $combo.DesiredSize.Width) "The full $($combo.Text) selection fits at window width $width."
+        }
         foreach ($box in $pathBoxes) {
             Assert-True ($box.LineCount -gt 2 -and $box.ActualWidth -le $sidebar.ViewportWidth) 'Long paths wrap within the available sidebar width.'
             Assert-True ($box.Parent.ActualWidth - $box.ActualWidth -lt 20) 'Path textboxes fill their bordered container.'
         }
     }
-    Assert-True ([object]::ReferenceEquals($delimiter.Parent, $window.FindName('ButtonCurrentFileCollectionType').Parent)) 'Delimiter and collection type share one row.'
+    Assert-True ([object]::ReferenceEquals($delimiter.Parent, $collectionType.Parent) -and
+        [Windows.Controls.Grid]::GetRow($delimiter) -eq [Windows.Controls.Grid]::GetRow($collectionType)) 'Delimiter and collection type share one row.'
+    Invoke-ComboBoxItemClick $filmsItem
+    [void]$newFile.RevertChanges()
     $jsonPathBox.GetBindingExpression([Windows.Controls.TextBox]::TextProperty).UpdateTarget()
     Invoke-WindowHandler 'UpdateFileInformation' @()
 
@@ -192,9 +227,7 @@ try {
     Invoke-Manager 'CreateNewCollectionFile' @($csvPath)
     $tabControl.SelectedItem = $tabs[$tabs.Count - 1]
     Pump-Dispatcher
-    Assert-True ($window.FindName('TextBlockCurrentFileCollectionType').Text -eq 'Podcasts') 'Unknown collection types are displayed by their stored name.'
-    $selectedMenuItems = @($window.FindName('ButtonCurrentFileCollectionType').ContextMenu.Items | Where-Object IsChecked)
-    Assert-True ($selectedMenuItems.Count -eq 0) 'An unknown collection type is not mislabeled as a known type.'
+    Assert-True ($collectionType.Text -eq 'Podcasts' -and $collectionType.SelectedItem.Name -eq 'Podcasts') 'Unknown collection types are selected by their stored name.'
     Assert-True ($jsonPathBox.Text -eq $jsonPath) 'File information shows the exact copyable companion path.'
     Assert-True ($jsonPathBox.Parent -is [Windows.Controls.GroupBox] -and $jsonPathBox.BorderThickness.Left -gt 0) 'The JSON path uses the same bordered read-only textbox style as the file path.'
     $currentFile = $window.CurrentWorkingFile()
@@ -209,6 +242,7 @@ try {
 
     $tabControl.SelectedItem = $tabs[0]
     Pump-Dispatcher
+    Assert-True ($collectionType.SelectedItem -eq $films -and $collectionType.Items.Name -notcontains 'Podcasts') 'Switching tabs restores the type without the custom option from the other file.'
     Assert-SelectionActions $true 'Switching tabs enables selection actions for the newly active selected cell.'
     Assert-True ($save.IsEnabled -and $revert.IsEnabled) 'Switching to the dirty collection enables Save and Revert.'
     $newFile.DataGrid.SelectedCells.Clear()
