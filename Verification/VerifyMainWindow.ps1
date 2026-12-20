@@ -161,6 +161,8 @@ try {
     $collectionType = $window.FindName('CollectionTypeComboBox')
     Assert-True ($collectionType -is [Windows.Controls.ComboBox] -and $collectionType.SelectedItem -eq $films -and
         $collectionType.Text -eq 'Films') 'The collection type dropdown displays the active type.'
+    $templateNames = $window.FindName('ButtonNewFile').ContextMenu.Items.Header
+    Assert-True ($templateNames -ccontains 'TV series' -and $templateNames -notcontains 'Series') 'The New file menu lists TV series under its display name.'
 
     $delimiter = $window.FindName('DelimiterComboBox')
     Assert-True ($delimiter -is [Windows.Controls.ComboBox] -and $delimiter.Items.Count -ge 4) 'File information provides a delimiter dropdown.'
@@ -200,6 +202,10 @@ try {
         $newFile.HasUnsavedChanges) 'Changing the type moves the selection and updates the file metadata.'
     Invoke-ComboBoxItemClick $comicsItem
     Assert-True ($comicsItem.IsSelected -and $collectionType.Text -eq 'Comics') 'Clicking the same type again keeps the selected item highlighted.'
+    $seriesItem = $collectionType.ItemContainerGenerator.ContainerFromItem(
+        [WatchedFilmsTracker.Source.Models.CommonCollections]::Resolve('Series'))
+    Invoke-ComboBoxItemClick $seriesItem
+    Assert-True ($collectionType.Text -ceq 'TV series' -and $newFile.Metadata.CollectionType -ceq 'Series') 'TV series keeps the existing collection identifier in metadata.'
     $delimiter.SelectedValue = ';'
     Assert-True ($newFile.Delimiter -eq ';' -and $delimiter.Text -eq 'Semicolon (;)') 'The semicolon option updates the active collection.'
     $pathBoxes = @($window.FindName('TextBoxFilePath'), $jsonPathBox)

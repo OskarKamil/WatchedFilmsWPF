@@ -512,7 +512,7 @@ public partial class MainWindow : Window
         {
             MenuItem menuItem = new MenuItem
             {
-                Header = commonCollection.Name,
+                Header = commonCollection.DisplayName,
                 Icon = commonCollection.GetIconImage()
             };
 

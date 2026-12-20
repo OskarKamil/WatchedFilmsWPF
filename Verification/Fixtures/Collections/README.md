@@ -3,7 +3,7 @@
 These fictional collections are tracked test fixtures. Open any CSV through the
 application's **Open file** action. Keep its matching `.metadata.json` file beside
 it so the application loads the correct collection type, delimiter, and statistics.
-TV series use the application's `Series` collection type.
+The **TV series** collection type is stored as `Series` in the JSON companion.
 
 Each collection has two examples:
 

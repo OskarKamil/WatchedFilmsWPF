@@ -36,9 +36,8 @@ public static class CommonCollections
     public static IEnumerable<CommonCollectionType> GetAllCollectionsAlphabetically()
     {
         if (_sortedCollections == null)
-            _sortedCollections = CommonCollectionsSet
-                .OrderBy(kv => kv.Key)
-                .Select(kv => kv.Value)
+            _sortedCollections = CommonCollectionsSet.Values
+                .OrderBy(collection => collection.DisplayName)
                 .ToList();
         return _sortedCollections;
     }

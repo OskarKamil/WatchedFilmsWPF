@@ -8,6 +8,7 @@ public sealed class CommonCollectionType
 {
     public List<string> DefaultColumnHeaders { get; init; } = new();
     public string Name { get; init; } = "Other";
+    public string DisplayName => Name == nameof(CommonCollections.CollectionType.Series) ? "TV series" : Name;
 
     public BitmapImage IconSource
     {

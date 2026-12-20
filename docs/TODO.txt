@@ -1,10 +1,6 @@
 Immediate (This update):
-- Allow creating and renaming custom collection types in File information.
-    - Add last option `Custom` that will be separated by horizontal line from other collection types. It will have + symbol. And when pressed, dialogue window will show up to enter the name.
-    - If current collection type is custom, it will open a window and rename the current collection.
-- Rename common collection `Series` to `TV series`.
 - Program update label in side panel is centered instead of left-aligned.
-    - Maybe instead of having foldable panels, try tabs?
+- Maybe instead of having foldable panels, try tabs?
 - The # column should not be able to be removed.
 - When selecting multiple cells in DataGrid, and then switching focus to another element (search box for example), the unfocused selected cell colour are not very visible.
 - The statistics tables on side panel are scrollable and when mouse is on the table, it blocks scrolling the whole panel.
@@ -16,6 +12,9 @@ Immediate (This update):
     - Chosen date format like DDMMYYYY etc.
 
 Upcoming (Next update):
+- Allow creating and renaming custom collection types in File information.
+    - Add last option `Custom` that will be separated by horizontal line from other collection types. It will have + symbol. And when pressed, dialogue window will show up to enter the name.
+    - If current collection type is custom, it will open a window and rename the current collection.
 - Implement easier program update. It checks the GitHub for new version.
 	- Then it downloads it and replaces the current exe file.
 	- Research if the update pop up should display changelog, or only after successfully updating.

@@ -152,7 +152,7 @@
                                     <Label Grid.Column="2" Content="Collection type"
                                            Target="{Binding ElementName=CollectionTypeComboBox}" Padding="0,0,0,2" />
                                     <ComboBox x:Name="CollectionTypeComboBox" Grid.Row="1" Grid.Column="2"
-                                              TextSearch.TextPath="Name"
+                                              TextSearch.TextPath="DisplayName"
                                               SelectionChanged="CollectionTypeComboBox_SelectionChanged">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate>
@@ -160,10 +160,10 @@
                                                     <Image Source="{Binding IconSource}" Stretch="None"
                                                            RenderOptions.BitmapScalingMode="NearestNeighbor"
                                                            RenderOptions.EdgeMode="Aliased" />
-                                                    <TextBlock Text="{Binding Name}" Margin="4,0,0,0"
+                                                    <TextBlock Text="{Binding DisplayName}" Margin="4,0,0,0"
                                                                VerticalAlignment="Center" TextWrapping="NoWrap"
                                                                TextTrimming="CharacterEllipsis"
-                                                               ToolTip="{Binding Name}" />
+                                                               ToolTip="{Binding DisplayName}" />
                                                 </DockPanel>
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
