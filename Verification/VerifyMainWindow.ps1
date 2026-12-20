@@ -95,6 +95,19 @@ try {
     Pump-Dispatcher
     Assert-True ($clearSearch.Visibility -eq [Windows.Visibility]::Visible -and
         $placeholder.Visibility -eq [Windows.Visibility]::Collapsed) 'Typing a query displays the clear button and keeps the placeholder hidden.'
+
+    # Hit-test both ends of the query because an ancestor can clip the textbox even when its scroll offset is zero.
+    foreach ($width in @(1600, $window.MinWidth, 1600)) {
+        $window.Width = $width
+        Pump-Dispatcher
+        foreach ($index in @(0, ($search.Text.Length - 1))) {
+            $character = $search.GetRectFromCharacterIndex($index)
+            $point = [Windows.Point]::new($character.X + 1, $character.Y + $character.Height / 2)
+            $hit = $window.InputHitTest($search.TranslatePoint($point, $window))
+            Assert-True ($hit -eq $search -or ($null -ne $hit -and $search.IsAncestorOf($hit))) "Search character $index is visible at window width $width."
+        }
+    }
+
     [void]$window.FindName('ButtonNewFile').Focus()
     Pump-Dispatcher
     Assert-True ($search.Text -eq 'invoice 2026' -and $placeholder.Visibility -eq [Windows.Visibility]::Collapsed) 'Leaving search preserves the real query.'
