@@ -61,10 +61,6 @@ internal class LocalFilmsFilesService
             return;
         }
 
-        //foreach (FileInfo file in files)
-        //{
-        //    Debug.WriteLine(file.FullName);
-        //}
         for (int i = 1; i < ARBITRATY_MAX_LOCAL_FILES; i++)
         {
             string currentFileNameCheck = Path.Combine(myDataDirectory,
@@ -76,13 +72,17 @@ internal class LocalFilmsFilesService
                 return;
             }
         }
+
+        // MoveOriginalFile must never delete the source when no copy was saved.
+        throw new IOException("All local file names are in use. Use Save As to choose a different name.");
     }
 
     private void MoveOriginalFile()
     {
         string fileToDelete = myFileManager.Filepath;
         CopyOriginalFile();
-        File.Delete(fileToDelete);
+        if (!string.IsNullOrEmpty(fileToDelete))
+            File.Delete(fileToDelete);
     }
 
     private bool ShowMoveFileDialog()

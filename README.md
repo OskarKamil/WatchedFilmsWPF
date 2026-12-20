@@ -18,6 +18,8 @@ Parts of this app were developed with AI assistance.
 - **Film Information:** Store comprehensive details about each film, including English title, original title, type,
   release year, personal rating, watch date, and comments.
 - **CSV File Storage:** Data is stored in a CSV file, ensuring easy access and portability.
+- **File snapshots** keep the last five versions of each collection by default. Change the limit or turn backups off
+  under **Settings → File snapshots**. See [how to recover a collection](docs/architecture.md#file-snapshots).
 - **Data Visualisation:** View film records in an intuitive table format.
 - **Statistics:** Access simple statistics such as average rating per film and films watched per day or week.
 - **Sorting:** Sort films by title, release year, watch date, personal rating, or comments for better organisation.

@@ -262,19 +262,9 @@ public class CollectionFile
     /// </returns>
     public bool Save()
     {
-        string filePath = Filepath;
-
-        if (string.IsNullOrEmpty(filePath) || !Path.Exists(Path.GetDirectoryName(filePath)))
-        {
-            bool saved = SaveAs();
-            return saved;
-        }
-
-        WriteTextFile();
-        HasUnsavedChanges = false;
-        FileSaved?.Invoke(this, EventArgs.Empty);
-
-        return true;
+        return string.IsNullOrEmpty(Filepath) || !Path.Exists(Path.GetDirectoryName(Filepath))
+            ? SaveAs()
+            : TrySaveFileAtLocation(Filepath);
     }
 
     /// <returns>
@@ -304,15 +294,22 @@ public class CollectionFile
             if (!string.IsNullOrEmpty(parentDirectory)) saveFileDialog.InitialDirectory = parentDirectory;
         }
 
-        if (saveFileDialog.ShowDialog() == true)
+        return saveFileDialog.ShowDialog() == true && TrySaveFileAtLocation(saveFileDialog.FileName);
+    }
+
+    private bool TrySaveFileAtLocation(string path)
+    {
+        try
         {
-            WriteTextFile(saveFileDialog.FileName);
-            HasUnsavedChanges = false;
-            FileSaved?.Invoke(this, EventArgs.Empty);
+            SaveFileAtLocation(path);
             return true;
         }
-
-        return false;
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(Application.Current?.MainWindow!, $"Could not save '{path}'.\n\n{exception.Message}",
+                "Save collection", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
     }
 
     public bool RevertChanges()
@@ -468,11 +465,6 @@ public class CollectionFile
 
         RaiseOnClosingFile();
         return true;
-    }
-
-    private void WriteTextFile()
-    {
-        WriteTextFile(Filepath);
     }
 
     public void WriteTextFile(string newFilepath)

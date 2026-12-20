@@ -50,6 +50,7 @@ public enum NewFileJsonPreference
 public static class SettingsManager
 {
     private const string ConfigFilepath = "settings.conf";
+    private const int DefaultSnapshotsPerFile = 5;
     private static readonly Dictionary<string, string> Settings = new();
 
     public static NewFileJsonPreference JsonForNewFiles
@@ -65,6 +66,24 @@ public static class SettingsManager
     {
         get => bool.Parse(Settings["auto_save"]);
         set => Settings["auto_save"] = value.ToString();
+    }
+
+    public static bool FileSnapshotsEnabled
+    {
+        get => !Settings.TryGetValue("file_snapshots_enabled", out string? value) || bool.Parse(value);
+        set => Settings["file_snapshots_enabled"] = value.ToString();
+    }
+
+    public static int SnapshotsPerFile
+    {
+        get => Settings.TryGetValue("snapshots_per_file", out string? value)
+            ? int.Parse(value, CultureInfo.InvariantCulture)
+            : DefaultSnapshotsPerFile;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            Settings["snapshots_per_file"] = value.ToString(CultureInfo.InvariantCulture);
+        }
     }
 
     public static bool CheckUpdateOnStartup
@@ -185,10 +204,21 @@ public static class SettingsManager
         set => Settings["window_width"] = value.ToString(CultureInfo.InvariantCulture);
     }
 
+    internal static bool TrySetSnapshotsPerFile(string text)
+    {
+        if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int count) || count < 1)
+            return false;
+
+        SnapshotsPerFile = count;
+        return true;
+    }
+
     public static void LoadDefaultSettings()
     {
         Settings.Clear();
         AutoSave = false;
+        FileSnapshotsEnabled = true;
+        SnapshotsPerFile = DefaultSnapshotsPerFile;
         CheckUpdateOnStartup = false;
         DefaultDateIsToday = true;
         RestorePreviousSession = true;
@@ -262,6 +292,11 @@ public static class SettingsManager
                                 Debug.WriteLine($"Invalid JSON preference for {key}: {value}");
                             break;
 
+                        case "snapshots_per_file":
+                            if (!TrySetSnapshotsPerFile(value))
+                                Debug.WriteLine($"Invalid snapshot count for {key}: {value}");
+                            break;
+
                         // DOUBLE
                         case "window_height":
                         case "window_left":
@@ -275,6 +310,7 @@ public static class SettingsManager
 
                         // BOOL
                         case "auto_save":
+                        case "file_snapshots_enabled":
                         case "check_update_on_startup":
                         case "default_date_is_today":
                         case "file_information_expanded":

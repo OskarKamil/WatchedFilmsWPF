@@ -237,6 +237,27 @@
                                         </GroupBox>
                                     </StackPanel>
                                 </GroupBox>
+                                <GroupBox Header="File snapshots">
+                                    <StackPanel>
+                                        <CheckBox x:Name="FileSnapshotsCheckBox"
+                                                  Click="FileSnapshotsCheckBox_Click">
+                                            <TextBlock Text="Back up files before overwriting" />
+                                        </CheckBox>
+                                        <DockPanel Margin="0,5,0,0"
+                                                   IsEnabled="{Binding IsChecked, ElementName=FileSnapshotsCheckBox}">
+                                            <TextBox x:Name="SnapshotsPerFileTextBox" DockPanel.Dock="Right"
+                                                     Width="80" Padding="3,1" VerticalContentAlignment="Center"
+                                                     ToolTip="Enter a whole number of 1 or more."
+                                                     TextChanged="SnapshotsPerFileTextBox_TextChanged"
+                                                     LostFocus="SnapshotsPerFileTextBox_LostFocus" />
+                                            <Label Content="Snapshots per file" Padding="0"
+                                                   Target="{Binding ElementName=SnapshotsPerFileTextBox}"
+                                                   VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <TextBlock Margin="0,4,0,2" FontSize="11" Foreground="DimGray"
+                                                   Text="Previous versions are saved in the filesSnapshot folder next to the application." />
+                                    </StackPanel>
+                                </GroupBox>
                                 <GroupBox>
                                     <GroupBox.Header>On startup</GroupBox.Header>
                                     <StackPanel Orientation="Vertical">

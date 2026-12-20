@@ -1,6 +1,7 @@
 ﻿using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -69,11 +70,6 @@ public partial class MainWindow : Window
 
         RestorePreviousSession();
         UpdateCurrentCollectionUi();
-
-        //SNAPSHOT SERVICE
-        // FileChangesSnapshotService.CreateSnapshotFolderIfNotExist();
-        // FileChangesSnapshotService.FileManager = collectionFile;
-        //  FileChangesSnapshotService.SubscribeToSaveCompletedEvent(this);
     }
 
     public event EventHandler FileOpened;
@@ -186,6 +182,8 @@ public partial class MainWindow : Window
     private void ApplyUserSettingsToTheProgram()
     {
         autosaveBox.IsChecked = SettingsManager.AutoSave;
+        FileSnapshotsCheckBox.IsChecked = SettingsManager.FileSnapshotsEnabled;
+        SnapshotsPerFileTextBox.Text = SettingsManager.SnapshotsPerFile.ToString(CultureInfo.InvariantCulture);
         defaultDateBox.IsChecked = SettingsManager.DefaultDateIsToday;
         checkboxCheckForUpdatesStartup.IsChecked = SettingsManager.CheckUpdateOnStartup;
         checkboxScrollLastPosition.IsChecked = SettingsManager.ScrollLastPosition;
@@ -319,6 +317,27 @@ public partial class MainWindow : Window
         CheckBox checkBox = (CheckBox)sender;
         SettingsManager.AutoSave = (bool)checkBox.IsChecked;
         checkBox.IsChecked = SettingsManager.AutoSave;
+    }
+
+    private void FileSnapshotsCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsManager.FileSnapshotsEnabled = FileSnapshotsCheckBox.IsChecked == true;
+    }
+
+    private void SnapshotsPerFileTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        // Allow clearing the box while typing, but never apply an invalid retention limit.
+        if (_isApplyingSettings || SnapshotsPerFileTextBox.Text.Length == 0 ||
+            SettingsManager.TrySetSnapshotsPerFile(SnapshotsPerFileTextBox.Text))
+            return;
+
+        SnapshotsPerFileTextBox.Text = SettingsManager.SnapshotsPerFile.ToString(CultureInfo.InvariantCulture);
+        SnapshotsPerFileTextBox.SelectAll();
+    }
+
+    private void SnapshotsPerFileTextBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        SnapshotsPerFileTextBox.Text = SettingsManager.SnapshotsPerFile.ToString(CultureInfo.InvariantCulture);
     }
 
     private void CheckBoxDefaultDate(object sender, RoutedEventArgs e)
@@ -664,8 +683,17 @@ public partial class MainWindow : Window
 
     private void SaveLocally(object sender, RoutedEventArgs e)
     {
-        if (GetCurrentlyOpenedTabWorkingTextFile() is CollectionFile collectionFile)
+        if (GetCurrentlyOpenedTabWorkingTextFile() is not CollectionFile collectionFile)
+            return;
+
+        try
+        {
             new LocalFilmsFilesService(collectionFile).SaveFileInProgramDirectory();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, exception.Message, "Save locally", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void searchClearButton_ClearText(object sender, RoutedEventArgs e)

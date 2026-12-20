@@ -1,81 +1,67 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using WatchedFilmsTracker.Source.ManagingRecords;
-using WatchedFilmsTracker.Source.Views;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace WatchedFilmsTracker.Source.BackgroundServices;
 
-internal class FileChangesSnapshotService
+/// <summary>Preserves the previous on-disk collection independently of the active tab.</summary>
+internal static class FileChangesSnapshotService
 {
-    private const int MaxNumberOfSnapshots = 5;
+    private const string SnapshotFormat = "'snapshot_'yyyyMMdd_HHmmss_fffffff";
 
-    private static readonly string FilePattern = "snapshot_*.txt";
-    private static string _snapshotDirectory = "";
-    private static string[]? _snapshotFiles;
-    internal static CollectionFile? FileManager { get; set; }
-
-    public static void CreateNewSnapshot(CollectionFile collectionFile)
+    public static string CreateNewSnapshot(string path)
     {
-        collectionFile.WriteTextFile(_snapshotDirectory + "/" + $"snapshot_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
-        int numberOfSnapshots = GetSnapshotFiles().Length;
-        if (numberOfSnapshots > MaxNumberOfSnapshots)
-            DeleteOldestSnapshots(numberOfSnapshots - MaxNumberOfSnapshots);
-    }
+        // Use the full Windows path so equally named files have separate histories.
+        string fullPath = Path.GetFullPath(path);
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(fullPath.ToUpperInvariant()));
+        string name = Path.GetFileName(fullPath);
+        string directory = Path.Combine(AppContext.BaseDirectory, "filesSnapshot",
+            $"{name[..Math.Min(name.Length, 100)]}_{Convert.ToHexString(hash, 0, 8)}");
 
-    public static void CreateSnapshotFolderIfNotExist()
-    {
-        string currentDirectory = Environment.CurrentDirectory;
-        _snapshotDirectory = Path.Combine(currentDirectory, "filesSnapshot");
-
-        if (!Directory.Exists(_snapshotDirectory))
-            Directory.CreateDirectory(_snapshotDirectory);
-    }
-
-    private static void DeleteOldestSnapshots(int number)
-    {
         try
         {
-            List<(string fileName, DateTime dateTime)> fileDateTimeList =
-                new List<(string fileName, DateTime dateTime)>();
-            foreach (string file in _snapshotFiles!)
+            Directory.CreateDirectory(directory);
+            string extension = Path.GetExtension(fullPath);
+            DateTime timestamp = DateTime.UtcNow;
+            string snapshotPath;
+            do
             {
-                string fileName = Path.GetFileNameWithoutExtension(file);
-                string dateText = fileName.Replace("snapshot_", "");
+                string filename = timestamp.ToString(SnapshotFormat, CultureInfo.InvariantCulture) + extension;
+                snapshotPath = Path.Combine(directory, filename);
+                timestamp = timestamp.AddTicks(1);
+            } while (File.Exists(snapshotPath));
 
-                if (DateTime.TryParseExact(dateText, "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture,
-                        DateTimeStyles.None, out DateTime dateTime)) fileDateTimeList.Add((file, dateTime));
-            }
-
-            Debug.WriteLine($"Length of {nameof(fileDateTimeList)} list: {fileDateTimeList.Count}");
-
-            var sortedFiles = fileDateTimeList.OrderBy(x => x.dateTime).Select(x => x.fileName).ToArray();
-            for (int i = 0; i < number; i++) File.Delete(sortedFiles[i]);
+            File.Copy(fullPath, snapshotPath);
+            return snapshotPath;
         }
-        catch (Exception ex)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"An error occured: {ex.Message}");
+            throw new IOException($"Could not create a snapshot in '{directory}'. " +
+                                  $"The original file was left unchanged.\n\n{exception.Message}", exception);
         }
     }
 
-    private static string[] GetSnapshotFiles()
+    public static void DeleteOldestSnapshots(string latestSnapshot, int keep)
     {
         try
         {
-            _snapshotFiles = Directory.GetFiles(_snapshotDirectory, FilePattern);
+            // File.Copy preserves the source's last-write time. Sort by the UTC snapshot name instead.
+            var previous = Directory.EnumerateFiles(Path.GetDirectoryName(latestSnapshot)!,
+                    "snapshot_*" + Path.GetExtension(latestSnapshot))
+                .Where(file => !string.Equals(file, latestSnapshot, StringComparison.OrdinalIgnoreCase) &&
+                               DateTime.TryParseExact(Path.GetFileNameWithoutExtension(file), SnapshotFormat,
+                                   CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                .OrderDescending(StringComparer.Ordinal);
+
+            foreach (string file in previous.Skip(keep - 1))
+                File.Delete(file);
         }
-        catch (Exception ex)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Debug.Print($"An error occured: {ex.Message}");
+            // A cleanup failure must not turn a completed save into a failed save.
+            Debug.WriteLine($"Could not remove old file snapshots: {exception.Message}");
         }
-
-        Debug.WriteLine($"number of snapshots: {_snapshotFiles!.Length}");
-
-        return _snapshotFiles;
-    }
-
-    public static void SubscribeToSaveCompletedEvent(MainWindow mainWindow)
-    {
-        //FileManager.SavedComplete += HandleSaveCompleted;
     }
 }
