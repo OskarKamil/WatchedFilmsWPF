@@ -1,5 +1,4 @@
 Immediate (This update):
-- Add information, maybe in the credits or readme file that this program was co-made with AI.
 - Search doesn't work and class says the class is never instantiated.
 - Hide debug buttons in release builds; show them only during development.
 - The side panel doesn't display delimiters and collection type names in full.

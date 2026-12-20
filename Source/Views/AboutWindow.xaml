@@ -28,6 +28,7 @@
                         </StackPanel>
                     </StackPanel>
                     <Separator />
+                    <TextBlock TextWrapping="Wrap" Width="300" Margin="0,0,0,8">Parts of this app were developed with AI assistance.</TextBlock>
                     <TextBlock TextWrapping="Wrap" Width="300">Thank you for using this software. If you like it and would like to contribute, please visit our project's GitHub page. 💖❤️</TextBlock>
                 </StackPanel>
             </GroupBox>

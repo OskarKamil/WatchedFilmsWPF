@@ -11,6 +11,8 @@ films. With a user-friendly interface, it allows users to record, organise, and 
 with ease. Whether you're keeping track of films you've watched, planning to watch, or compiling detailed statistics
 about your viewing habits, Watched Films Tracker is the perfect tool for any movie lover.
 
+Parts of this app were developed with AI assistance.
+
 ## Features
 
 - **Film Information:** Store comprehensive details about each film, including English title, original title, type,
