@@ -337,25 +337,27 @@
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                 </ItemsControl>
-                                <Button Click="DEBUG_PrintColumnTypes"
-                                        Background="#FF37DDDD">
-                                    <TextBlock Text="DEBUG print columns and data types" />
-                                </Button>
-                                <Button Click="DEBUG_MakeAllColumnsText"
-                                        Background="#FF37DDDD">
-                                    DEBUG make all columns text
-                                </Button>
-                                <Button Click="DEBUG_PrintCellsDataTypes"
-                                        Background="#FF37DDDD">
-                                    DEBUG print cells data types
-                                </Button>
-                                <Button Click="ApplyChangesClick">Apply changes</Button>
-                                <Button Background="#FFDD37DD">
-                                    <TextBlock Text="NOT WORKING Apply z-index of columns" />
-                                </Button>
-                                <Button Background="#FFDD37DD">
-                                    <TextBlock Text="NOT WORKING Apply order of columns" />
-                                </Button>
+                                <Button x:Name="ApplyChangesButton" Click="ApplyChangesClick">Apply changes</Button>
+                                <StackPanel x:Name="DebugButtonsPanel" Visibility="Collapsed">
+                                    <Button Click="DEBUG_PrintColumnTypes"
+                                            Background="#FF37DDDD">
+                                        <TextBlock Text="DEBUG print columns and data types" />
+                                    </Button>
+                                    <Button Click="DEBUG_MakeAllColumnsText"
+                                            Background="#FF37DDDD">
+                                        DEBUG make all columns text
+                                    </Button>
+                                    <Button Click="DEBUG_PrintCellsDataTypes"
+                                            Background="#FF37DDDD">
+                                        DEBUG print cells data types
+                                    </Button>
+                                    <Button Background="#FFDD37DD">
+                                        <TextBlock Text="NOT WORKING Apply z-index of columns" />
+                                    </Button>
+                                    <Button Background="#FFDD37DD">
+                                        <TextBlock Text="NOT WORKING Apply order of columns" />
+                                    </Button>
+                                </StackPanel>
                             </StackPanel>
                         </GroupBox>
                     </Expander>

@@ -31,6 +31,9 @@ public partial class MainWindow : Window
     {
         //General GUI adjustments
         InitializeComponent(); // must be first line always
+#if DEBUG
+        DebugButtonsPanel.Visibility = Visibility.Visible;
+#endif
         _viewModel = new MainWindowViewModel();
         DataContext = _viewModel;
 

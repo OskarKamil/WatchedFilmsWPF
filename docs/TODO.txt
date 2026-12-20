@@ -1,5 +1,4 @@
 Immediate (This update):
-- Hide debug buttons in release builds; show them only during development.
 - Allow creating and renaming custom collection types in File information.
     - Add last option `Custom` that will be separated by horizontal line from other collection types. It will have + symbol. And when pressed, dialogue window will show up to enter the name.
     - If current collection type is custom, it will open a window and rename the current collection.

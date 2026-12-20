@@ -140,6 +140,9 @@ try {
     Assert-True $true 'No-file row and column action handlers safely ignore an invocation.'
     Assert-True (-not $window.FindName('FileInformationBody').IsEnabled) 'No-file startup disables collection information controls.'
     Assert-True (-not $window.FindName('TableStructureBody').IsEnabled) 'No-file startup disables table structure controls.'
+    $configuration = $assembly.GetCustomAttributes([Reflection.AssemblyConfigurationAttribute], $false)[0].Configuration
+    $expectedVisibility = if ($configuration -eq 'Debug') { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+    Assert-True ($window.FindName('DebugButtonsPanel').Visibility -eq $expectedVisibility) "Table structure debug buttons are $expectedVisibility in $configuration builds."
     $saveAll = $window.FindName('buttonSaveAll')
     $saveAllIcon = $saveAll.Content.Children[0]
     Assert-True (-not $saveAll.IsEnabled -and $saveAllIcon.Opacity -eq 0.5) 'Save All starts disabled with a dimmed icon.'
@@ -179,6 +182,8 @@ try {
     }
     $window.FindName('CollectionStatisticsPanel').FindName('StatisticsEditorExpander').IsExpanded = $true
     Update-TestLayout
+    $applyChanges = $window.FindName('ApplyChangesButton')
+    Assert-True ($applyChanges.ActualHeight -gt 0 -and $applyChanges.IsEnabled) "Apply changes is visible and enabled with an open collection in $configuration builds."
 
     # Lay out the popup offscreen so clicks reach the actual WPF item containers.
     $popup = $collectionType.Template.FindName('PART_Popup', $collectionType).Child
