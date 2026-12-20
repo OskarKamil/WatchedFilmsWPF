@@ -69,6 +69,12 @@ function Invoke-ComboBoxItemClick([Windows.Controls.ComboBoxItem]$Item) {
     Pump-Dispatcher
 }
 
+function Get-ControlBounds([string]$Name) {
+    $control = $window.FindName($Name)
+    $origin = $control.TranslatePoint([Windows.Point]::new(0, 0), $window.Content)
+    return [Windows.Rect]::new($origin, $control.RenderSize)
+}
+
 function Update-TestLayout([int]$Width = 1250) {
     for ($pass = 0; $pass -lt 3; $pass++) {
         Pump-Dispatcher
@@ -97,6 +103,19 @@ try {
     $programName = $programNameProperty.GetValue($null)
     Assert-True ($window.Title -eq $programName) 'Startup without a collection uses the application name as its window title.'
 
+    $defaultWidth = $window.Width
+    Assert-True ($window.MinWidth -le $defaultWidth -and $defaultWidth -lt 1150) 'The default window fits below the former minimum width.'
+    $filePanels = @{
+        NewFilePanel = @('ButtonNewFile')
+        OpenFilePanel = @('buttonOpenFile', 'buttonOpenLocally', 'buttonOpenContainingFolder', 'buttonOpenLocalFolder')
+        SaveFilePanel = @('buttonSave', 'buttonSaveAll', 'buttonSaveAs', 'buttonSaveLocally', 'buttonRevertChanges')
+    }
+    foreach ($name in $filePanels.Keys) {
+        $panel = $window.FindName($name)
+        $outside = @($filePanels[$name] | Where-Object { -not $panel.IsAncestorOf($window.FindName($_)) })
+        Assert-True ($panel -is [Windows.Controls.Border] -and $outside.Count -eq 0) "$name groups its file actions in a separate border."
+    }
+
     $search = $window.FindName('searchTextBox')
     $placeholder = $window.FindName('SearchPlaceholderText')
     $clearSearch = $window.FindName('clearSearchButton')
@@ -117,9 +136,26 @@ try {
         $placeholder.Visibility -eq [Windows.Visibility]::Collapsed) 'Typing a query displays the clear button and keeps the placeholder hidden.'
 
     # Hit-test both ends of the query because an ancestor can clip the textbox even when its scroll offset is zero.
-    foreach ($width in @(1600, $window.MinWidth, 1600)) {
+    $folderButton = $window.FindName('buttonOpenLocalFolder')
+    foreach ($width in @(1600, $window.MinWidth, $defaultWidth, 1600)) {
         $window.Width = $width
         Pump-Dispatcher
+        $savePanel = Get-ControlBounds 'SaveFilePanel'
+        $about = Get-ControlBounds 'buttonAbout'
+        Assert-True ($about.Left -ge $savePanel.Right -and $about.Top -ge $savePanel.Top -and
+            $about.Bottom -le $savePanel.Bottom -and $about.Right -le $window.Content.ActualWidth) "About fits to the right of Save at width $width."
+        $gridBounds = Get-ControlBounds 'TabControlMainWindow'
+        $searchPanel = Get-ControlBounds 'SearchPanel'
+        $columnsEnd = Get-ControlBounds 'buttoRenameColumn'
+        Assert-True ($searchPanel.Top -ge $gridBounds.Bottom -and $searchPanel.Left -gt $columnsEnd.Right -and
+            $searchPanel.Top -lt $columnsEnd.Bottom -and [Math]::Abs($searchPanel.Right - $gridBounds.Right) -lt 1 -and
+            $searchPanel.Contains((Get-ControlBounds 'clearSearchButton'))) "Search fits beside the edit buttons at the grid's right edge at width $width."
+        if ($width -eq $window.MinWidth) {
+            Assert-True ($folderButton.Content.Children[1].Visibility -eq 'Collapsed' -and $folderButton.ToolTip -eq 'Open local folder' -and
+                $folderButton.Content.Children[0].ActualWidth -gt 0) 'Compact file actions keep their icons and tooltips.'
+        } elseif ($width -eq 1600) {
+            Assert-True ($folderButton.Content.Children[1].Visibility -eq 'Visible') 'Widening the window shows the folder label.'
+        }
         foreach ($index in @(0, ($search.Text.Length - 1))) {
             $character = $search.GetRectFromCharacterIndex($index)
             $point = [Windows.Point]::new($character.X + 1, $character.Y + $character.Height / 2)
@@ -127,6 +163,27 @@ try {
             Assert-True ($hit -eq $search -or ($null -ne $hit -and $search.IsAncestorOf($hit))) "Search character $index is visible at window width $width."
         }
     }
+
+    $window.Width = $window.MinWidth
+    $window.Height = $window.MinHeight
+    Pump-Dispatcher
+    $footer = Get-ControlBounds 'VersionBar'
+    Assert-True ($window.FindName('VersionBar').Background.Color.ToString() -eq '#FFAFAFAF' -and
+        $footer.Width -eq $window.Content.ActualWidth -and $footer.Bottom -eq $window.Content.ActualHeight -and
+        $footer.Contains((Get-ControlBounds 'LabelVersion')) -and $footer.Contains((Get-ControlBounds 'LabelAuthor')) -and
+        $window.FindName('LabelVersion').Content -eq $window.DataContext.ProgramVersion -and
+        $window.FindName('LabelAuthor').Content -eq $window.DataContext.ProgramCopyright) 'The full-width grey footer shows the version and author copyright.'
+    $gridBounds = Get-ControlBounds 'TabControlMainWindow'
+    $searchPanel = Get-ControlBounds 'SearchPanel'
+    Assert-True ($searchPanel.Bottom -le $footer.Top) 'Search stays above the footer at the minimum window size.'
+    foreach ($name in @('buttonAddRecord', 'buttonDeleteFilmRecord', 'buttonSelectLast', 'buttonClearAll',
+        'buttonAddColumn', 'buttoRemoveColumn', 'buttoRenameColumn')) {
+        $bounds = Get-ControlBounds $name
+        Assert-True ($bounds.Width -gt 0 -and $bounds.Top -ge $gridBounds.Bottom -and
+            $bounds.Right -le $searchPanel.Left -and $bounds.Bottom -le $footer.Top) "$name fits below the grid at the minimum window size."
+    }
+    $window.Width = $defaultWidth
+    $window.Height = [WatchedFilmsTracker.Source.Managers.SettingsManager]::WindowHeight
 
     [void]$window.FindName('ButtonNewFile').Focus()
     Pump-Dispatcher
@@ -164,7 +221,7 @@ try {
     Pump-Dispatcher
     $window.FindName('SettingsExpander').IsExpanded = $false
     Invoke-WindowHandler 'ShowProgramUpdates' @($window, [Windows.RoutedEventArgs]::new())
-    Update-TestLayout 1150
+    Update-TestLayout $window.MinWidth
     Assert-True ($window.FindName('SettingsExpander').IsExpanded -and $notification.Visibility -eq 'Visible' -and
         $choices.Items.Count -eq 2 -and $updateButton.IsEnabled -and $updateButton.Content -eq 'Check for updates' -and
         $progress.Visibility -eq 'Collapsed') 'The notification opens both options in Settings and the check button remains reusable.'
@@ -223,7 +280,7 @@ try {
                 $progress.Visibility -eq 'Visible' -and $choices.Items.Count -eq 0) "$scenario runs through the normal checking state."
             $timer = [Diagnostics.Stopwatch]::StartNew()
             while (-not $updateButton.IsEnabled -and $timer.Elapsed.TotalSeconds -lt 5) { Pump-Dispatcher }
-            Update-TestLayout 1150
+            Update-TestLayout $window.MinWidth
             $names = ($choices.Items | ForEach-Object DisplayName) -join ', '
             Assert-True ($names -ceq $scenarios[$scenario] -and $simulations.IsEnabled -and
                 $window.FindName('SettingsUpdateBlock').Text.StartsWith('Simulation') -and
@@ -304,7 +361,7 @@ try {
     $longPath = 'C:\A folder with spaces\' + ('verylongpathsegment' * 20) + '\My films.csv'
     foreach ($box in $pathBoxes) { $box.SetCurrentValue([Windows.Controls.TextBox]::TextProperty, $longPath) }
     $sidebar = $window.FindName('RightSidebar')
-    foreach ($width in @(1150, 1600)) {
+    foreach ($width in @($window.MinWidth, 1600)) {
         Update-TestLayout $width
         Assert-True ([Math]::Abs($sidebar.ActualWidth - 340) -lt 0.1) "The sidebar stays 340 px wide in a $width px window with all panels expanded."
         Assert-True ($sidebar.ExtentWidth -le $sidebar.ViewportWidth + 1) 'Expanded content cannot increase the sidebar width.'
@@ -434,10 +491,12 @@ try {
     foreach ($name in $expectedStates.Keys) { $window.FindName($name).IsExpanded = $expectedStates[$name] }
     Pump-Dispatcher
     # All collections are clean, so this exercises close-time settings persistence without dialogs.
+    $window.Width = $window.MinWidth
     Invoke-WindowHandler 'MainWindow_Closing' @($window, [ComponentModel.CancelEventArgs]::new())
     Assert-True ([IO.File]::Exists($configPath)) 'Closing the window saves program settings.'
     [WatchedFilmsTracker.Source.Managers.SettingsManager]::LoadDefaultSettings()
     [WatchedFilmsTracker.Source.Managers.SettingsManager]::LoadSettingsFromConfigFile()
+    Assert-True ([WatchedFilmsTracker.Source.Managers.SettingsManager]::WindowWidth -eq $window.MinWidth) 'The compact window width survives saving and reloading settings.'
     Assert-True ([WatchedFilmsTracker.Source.Managers.SettingsManager]::JsonForNewFiles.ToString() -eq 'Yes') 'The new-file JSON preference survives saving and reloading settings.'
     Assert-True ([WatchedFilmsTracker.Source.Managers.SettingsManager]::FileInformationExpanded -and
         -not [WatchedFilmsTracker.Source.Managers.SettingsManager]::SettingsExpanded -and

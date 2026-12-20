@@ -1,4 +1,5 @@
 Immediate (This update):
+- Add dialogue option yes/no for button clear all.
 - Maybe instead of having foldable panels, try tabs?
 - The # column should not be able to be removed.
 - When selecting multiple cells in DataGrid, and then switching focus to another element (search box for example), the unfocused selected cell colour are not very visible.

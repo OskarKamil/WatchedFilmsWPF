@@ -49,6 +49,7 @@ public enum NewFileJsonPreference
 /// </summary>
 public static class SettingsManager
 {
+    public const double MinimumWindowWidth = 860;
     private const string ConfigFilepath = "settings.conf";
     private const int DefaultSnapshotsPerFile = 5;
     private static readonly Dictionary<string, string> Settings = new();
@@ -232,7 +233,7 @@ public static class SettingsManager
         WindowHeight = 700.0;
         WindowLeft = 45.0;
         WindowTop = 45.0;
-        WindowWidth = 500.0;
+        WindowWidth = 1024.0;
     }
 
     public static void LoadSettingsFromConfigFile()
