@@ -1,59 +1,40 @@
-﻿using System.Collections.ObjectModel;
-using System.Reflection;
+﻿using System.ComponentModel;
 using System.Windows.Controls;
+using System.Windows.Data;
 using WatchedFilmsTracker.Source.ManagingRecords;
 
 namespace WatchedFilmsTracker.Source.Managers;
 
-internal class SearchManager
+internal static class SearchManager
 {
-    private readonly CollectionFile collectionFile;
-    private readonly string defaultSearchText;
-    private readonly DataGrid filmsGrid;
-    private readonly TextBox searchTextBox;
-
-    public SearchManager(CollectionFile fileManager, TextBox searchTextBox, DataGrid filmsGrid)
+    public static void ApplyFilter(DataGrid grid, string searchText)
     {
-        collectionFile = fileManager;
-        this.searchTextBox = searchTextBox;
-        this.filmsGrid = filmsGrid;
-        defaultSearchText = searchTextBox.Text;
-
-        collectionFile.ContentChanged += CollectionFileContentChanged;
-    }
-
-    public void SearchFilms()
-    {
-        string searchPhrase = searchTextBox.Text.Trim();
-
-        if (string.IsNullOrEmpty(searchPhrase) || searchTextBox.Text == defaultSearchText)
-        {
-            filmsGrid.ItemsSource = collectionFile.GetObservableCollectionOfRecords();
+        ICollectionView view = CollectionViewSource.GetDefaultView(grid.ItemsSource);
+        string query = searchText.Trim();
+        if (query.Length == 0 && view.Filter == null)
             return;
-        }
 
-        var filteredList = new ObservableCollection<RecordModel>();
+        // WPF cannot change the filter during a row edit.
+        if (!grid.CommitEdit(DataGridEditingUnit.Row, true))
+            return;
 
-        foreach (var filmRecord in collectionFile.GetObservableCollectionOfRecords())
-        {
-            var properties = filmRecord.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance);
-            bool marchFound = properties.Any(property =>
-            {
-                var value = property.GetValue(filmRecord);
-
-                //todo maybe don't ignore?
-                if (property.Name == "WatchDate") // ignored search columns
-                    return false;
-                return value != null && value.ToString()!.ToLowerInvariant().Contains(searchPhrase.ToLowerInvariant());
-            });
-            if (marchFound) filteredList.Add(filmRecord);
-        }
-
-        filmsGrid.ItemsSource = filteredList;
+        view.Filter = query.Length == 0
+            ? null
+            : item => item is RecordModel record && record.Cells.Any(cell =>
+                cell.Value.Contains(query, StringComparison.OrdinalIgnoreCase));
     }
 
-    private void CollectionFileContentChanged(object? sender, EventArgs e)
+    public static void RefreshAfterChange(DataGrid grid)
     {
-        SearchFilms();
+        ICollectionView view = CollectionViewSource.GetDefaultView(grid.ItemsSource);
+        if (view.Filter == null)
+            return;
+
+        // Let WPF finish processing collection notifications before rechecking changed cell values.
+        grid.Dispatcher.InvokeAsync(() =>
+        {
+            if (view.Filter != null && view is not IEditableCollectionView { IsEditingItem: true })
+                view.Refresh();
+        });
     }
 }

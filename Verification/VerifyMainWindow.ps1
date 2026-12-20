@@ -174,7 +174,7 @@ try {
     $jsonPathBox.GetBindingExpression([Windows.Controls.TextBox]::TextProperty).UpdateTarget()
     Invoke-WindowHandler 'UpdateFileInformation' @()
 
-    [IO.File]::WriteAllText($csvPath, "Title`tRelease Year`r`nExample`t2020`r`n")
+    [IO.File]::WriteAllText($csvPath, "Title`tRelease Year`r`nExample`t2020`r`nAnother`t1998`r`n")
     [IO.File]::WriteAllText($jsonPath, '{"collectionType":"Podcasts","statisticsSettings":{"loadOnOpen":false}}')
     Invoke-Manager 'CreateNewCollectionFile' @($csvPath)
     $tabControl.SelectedItem = $tabs[$tabs.Count - 1]
@@ -213,6 +213,36 @@ try {
     $currentFile.DataGrid.SelectedCells.Clear()
     Pump-Dispatcher
     Assert-SelectionActions $false 'Clearing the active selection disables its selection actions.'
+
+    $grid = $currentFile.DataGrid
+    $records = $currentFile.GetObservableCollectionOfRecords()
+    $search.Text = '  xAMp  '
+    Assert-True ($grid.Items.Count -eq 1 -and $grid.Items[0] -eq $records[0]) 'Typing filters rows by a trimmed, case-insensitive substring.'
+    $search.Text = '1998'
+    Assert-True ($grid.Items.Count -eq 1 -and $grid.Items[0] -eq $records[1]) 'Changing the query searches other columns and previously hidden rows.'
+    Assert-True ([object]::ReferenceEquals($grid.ItemsSource, $records) -and $currentFile.CreateStatisticsSnapshot().Rows.Count -eq 2 -and
+        -not $currentFile.HasUnsavedChanges) 'Searching keeps the full data source intact and the file clean.'
+
+    $tabControl.SelectedItem = $tabs[0]
+    Pump-Dispatcher
+    Assert-True ($newFile.DataGrid.Items.Count -eq 0) 'The current query also filters the newly selected tab, including no matches.'
+    $newFile.GetObservableCollectionOfRecords()[0].Cells[1].Value = '1998'
+    Pump-Dispatcher
+    Assert-True ($newFile.DataGrid.Items.Count -eq 1) 'An edited cell can bring a row into the current search results.'
+    Invoke-WindowHandler 'ButtonAddRecord_Click' @($window, [Windows.RoutedEventArgs]::new())
+    Pump-Dispatcher
+    Assert-True ($search.Text -eq '' -and $newFile.DataGrid.Items.Count -eq 2 -and
+        $newFile.DataGrid.CurrentCell.Item -eq $newFile.DataGrid.Items[1]) 'Adding a record clears the filter and selects the new blank row.'
+    $search.Text = '1998'
+    Assert-True ($newFile.DataGrid.Items.Count -eq 1) 'Search works immediately after adding a row.'
+    $search.Text = '   '
+    $tabControl.SelectedItem = $tabs[1]
+    Pump-Dispatcher
+    Assert-True ($grid.Items.Count -eq 2) 'A whitespace-only query removes the previous filter when returning to a tab.'
+    $search.Text = 'missing'
+    Assert-True ($grid.Items.Count -eq 0) 'A query without matches hides all rows.'
+    Invoke-WindowHandler 'searchClearButton_ClearText' @($clearSearch, [Windows.RoutedEventArgs]::new())
+    Assert-True ($grid.Items.Count -eq 2) 'Clearing search restores all rows.'
 
     [void]$newFile.RevertChanges()
     Pump-Dispatcher

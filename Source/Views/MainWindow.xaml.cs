@@ -25,7 +25,6 @@ public partial class MainWindow : Window
     private bool _isApplyingSettings = true;
     private bool _isCheckingForExit;
     private bool _isUpdatingFileInformation;
-    private SearchManager _searchManager;
 
     public MainWindow()
     {
@@ -75,9 +74,6 @@ public partial class MainWindow : Window
         // FileChangesSnapshotService.CreateSnapshotFolderIfNotExist();
         // FileChangesSnapshotService.FileManager = collectionFile;
         //  FileChangesSnapshotService.SubscribeToSaveCompletedEvent(this);
-
-        //SEARCH MANAGER
-        //    searchManager = new SearchManager(collectionFile, searchTextBox, dataGridMainWindow);
     }
 
     public event EventHandler FileOpened;
@@ -137,6 +133,7 @@ public partial class MainWindow : Window
 
     private void UpdateCurrentCollectionUi()
     {
+        ApplySearchFilter();
         UpdateDataContextForCurrentlyOpenedTabWorkingTextFile();
         UpdateCollectionActions(GetCurrentlyOpenedTabWorkingTextFile());
         UpdateStageTitle();
@@ -282,7 +279,12 @@ public partial class MainWindow : Window
 
     private void ButtonAddRecord_Click(object sender, RoutedEventArgs e) // AddRecord, NewRecord
     {
-        OpenedFilesManager.CurrentlyOpenedCollectionFile()?.CollectionOfRecords.AddEmptyRecordToList();
+        if (GetCurrentlyOpenedTabWorkingTextFile() is not CollectionFile collection)
+            return;
+
+        // A blank row must be visible for the grid to select it and begin editing.
+        searchTextBox.Clear();
+        collection.CollectionOfRecords.AddEmptyRecordToList();
     }
 
     private void ButtonCurrentFileCollectionType_Click(object sender, RoutedEventArgs e)
@@ -675,11 +677,14 @@ public partial class MainWindow : Window
     private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (clearSearchButton == null) return;
-        if (searchTextBox.Text.Length > 0)
-            clearSearchButton.Visibility = Visibility.Visible;
-        else
-            clearSearchButton.Visibility = Visibility.Hidden;
-        _searchManager?.SearchFilms();
+        clearSearchButton.Visibility = searchTextBox.Text.Length > 0 ? Visibility.Visible : Visibility.Hidden;
+        ApplySearchFilter();
+    }
+
+    private void ApplySearchFilter()
+    {
+        if (GetCurrentlyOpenedTabWorkingTextFile() is CollectionFile collection)
+            SearchManager.ApplyFilter(collection.DataGrid, searchTextBox.Text);
     }
 
     private void SelectLastButton(object sender, RoutedEventArgs e)
@@ -804,8 +809,11 @@ public partial class MainWindow : Window
     private void CollectionFileContentChanged(object? sender, EventArgs e)
     {
         CollectionFile? collection = GetCurrentlyOpenedTabWorkingTextFile();
-        if (ReferenceEquals(sender, collection))
+        if (collection != null && ReferenceEquals(sender, collection))
+        {
             UpdateCollectionActions(collection);
+            SearchManager.RefreshAfterChange(collection.DataGrid);
+        }
     }
 
     private void CollectionFileUnsavedChangesChanged(object? sender, EventArgs e)

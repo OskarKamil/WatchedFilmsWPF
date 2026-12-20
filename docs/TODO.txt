@@ -1,5 +1,7 @@
 Immediate (This update):
-- Search doesn't work and class says the class is never instantiated.
+- Csv files snapshots.
+    - Does it currently work?
+    - Option to disable/enable it.
 - Hide debug buttons in release builds; show them only during development.
 - The side panel doesn't display delimiters and collection type names in full.
 - Side panel. File information. Collection type. Drop down menu displays tick ✔️ when selected.
@@ -18,9 +20,6 @@ Immediate (This update):
 - The statistics tables on side panel are scrollable and when mouse is on the table, it blocks scrolling the whole panel.
 - Add a confirmation dialogue before clearing all data.
 	- Consider moving the Clear all control somewhere less accessible to prevent accidental use.
-- Csv files snapshots.
-    - Does it currently work?
-    - Option to disable/enable it.
 - Default date is today tick in settings.
     - Move it to per csv file settings.
     - Drop down menu with list of columns to which it should apply to.
