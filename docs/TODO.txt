@@ -10,6 +10,18 @@ Immediate (This update):
     - Move it to per csv file settings.
     - Drop down menu with list of columns to which it should apply to.
     - Chosen date format like DDMMYYYY etc.
+- Clean up files after update from 0.14.0 to 0.15.0
+    - Inspect files for older version 0.14.0
+        - Inspect folder myData, filesSnapshot
+    - A way to detect previous program version
+        - Include a program version in the settings.conf file
+        - Check config scheme version? Prior to 0.15.0 it was plain config file. Now it's in JSON format with application and scheme version??
+        - If no config it means the program was never run thus never created any files or folders.
+    - Delete previous files or folder and clean up
+        - Clean-up filesSnapshot or MyFiles folder which can store collections within program folder
+	        exmaplefile.csv should be removed
+	    - In the code, shall we create a class that is responsible for transitioning from older version to a newer one?
+	        - Shall we create a method called something along the lines 0.14 to 0.15?
 
 Upcoming (Next update):
 - Allow creating and renaming custom collection types in File information.
