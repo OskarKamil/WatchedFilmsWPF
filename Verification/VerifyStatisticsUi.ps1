@@ -1,5 +1,5 @@
 param(
-    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net8.0-windows7.0\WatchedFilmsTracker.dll')
+    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net11.0-windows\win-x64\WatchedFilmsTracker.dll')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -52,13 +52,13 @@ function New-Session($File) {
 
 [WatchedFilmsTracker.Source.Managers.SettingsManager]::LoadDefaultSettings()
 $type = [WatchedFilmsTracker.Source.Models.CommonCollections]::GetCommonCollectionByName('Films')
-$file = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new($type)
+$file = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new($type)
 $cells = [Collections.Generic.List[WatchedFilmsTracker.Source.ManagingRecords.Cell]]::new()
 foreach ($value in @('1', 'Film A', 'Original', 'Feature', '1994', '8', '01/01/2024', '2024', '', '')) {
     $cells.Add([WatchedFilmsTracker.Source.ManagingRecords.Cell]::new($value))
 }
 $file.CollectionOfRecords.ObservableCollectionOfRecords.Add(
-    [WatchedFilmsTracker.Source.ManagingFilmsFile.RecordModel]::new($cells))
+    [WatchedFilmsTracker.Source.ManagingRecords.RecordModel]::new($cells))
 $definition = [WatchedFilmsTracker.Source.Statistics.StatisticDefinition]::new()
 $definition.Sql = 'SELECT "Release Year" AS year FROM records'
 $file.Metadata.Statistics.Add($definition)
@@ -170,7 +170,7 @@ try {
   "statisticsSettings": { "loadOnOpen": false, "autoRefresh": false }
 }
 '@)
-    $reloadedFile = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new($csvPath)
+    $reloadedFile = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new($csvPath)
     $reloadedSession = New-Session $reloadedFile
     try {
         Wait-UiTask ($reloadedSession.InitializeAsync())
@@ -265,7 +265,7 @@ try {
             $editedDefinition.Name -eq 'Edited directly' -and $reloadedFile.HasUnsavedChanges) 'The single pair of textboxes updates the selected query and retains edits across selection changes.'
         $panel.DataContext.IsJsonEnabled = $true
         [void]$reloadedFile.Save()
-        $editedFile = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new($csvPath)
+        $editedFile = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new($csvPath)
         Assert-True ($editedFile.Metadata.Statistics[1].Name -eq 'Edited directly' -and
             $editedFile.Metadata.Statistics[1].Sql.Contains('edited_total')) 'Live editor changes persist without an Apply action.'
         Wait-UiTask ($panel.DataContext.DeleteSelectedAsync())
@@ -273,7 +273,7 @@ try {
         Pump-Dispatcher
         $staleMenu = $addButton.ContextMenu
         $staleItem = $staleMenu.Items[0]
-        $otherFile = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new($type)
+        $otherFile = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new($type)
         $otherFile.Metadata.StatisticsSettings.LoadOnOpen = $false
         $panel.ShowCollection($otherFile)
         $staleItem.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
@@ -324,7 +324,7 @@ try {
         $savedHistory = [IO.File]::ReadAllText($sidecarPath) | ConvertFrom-Json
         Assert-True ($savedHistory.recentlyDeletedStatistics.Count -eq 10 -and
             $savedHistory.recentlyDeletedStatistics[0].definition.sql.Contains('preserved_total')) 'JSON saves recent deletion dates and full statistic definitions.'
-        $historyFile = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new($csvPath)
+        $historyFile = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new($csvPath)
         $historySession = New-Session $historyFile
         try {
             $historySession.SelectedDeletedStatistic = $historySession.RecentlyDeletedStatistics[0]

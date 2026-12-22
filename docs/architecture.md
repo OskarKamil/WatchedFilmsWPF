@@ -104,9 +104,14 @@ available if exit is cancelled later. Only a successful exit records the new ses
 discarded untitled drafts do not. **Autosave when closing a tab** applies to individual tab closes; application exit
 always prompts for unsaved changes.
 
-File information, Settings, Table structure and Collection statistics remember their expanded/collapsed state in program
-settings. Collection statistics has separate bordered results, refresh, and settings sections. Empty collections show
-**No statistics** and disable refresh. **Modify statistics** starts folded and has one live name/SQL editor for the
+The right sidebar groups File information, Settings and Table structure in tabs. The group stays 300 pixels tall
+unless a short window needs space for Collection statistics below. When the pointer is over a result grid or the
+list in **Modify statistics**, the mouse wheel scrolls the statistics panel first. The grid or list can scroll when
+the panel reaches its limit in that direction. The app remembers the selected sidebar tab and whether Collection
+statistics is expanded.
+
+Collection statistics has separate bordered results, refresh, and settings sections. Empty collections show **No
+statistics** and disable refresh. **Modify statistics** starts folded and has one live name/SQL editor for the
 selected statistic. Its list controls add from a template popup, move up/down, delete, and restore from a popup of the
 last ten deletions. Choose **Empty** for an editable starter query. Moving definitions also changes their result-table
 order and the order saved in JSON. Deleted definitions and their dates are stored in the companion when the collection

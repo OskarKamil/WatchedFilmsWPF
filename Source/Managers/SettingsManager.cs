@@ -12,6 +12,13 @@ public enum NewFileJsonPreference
     AskEachTime
 }
 
+public enum SidebarTab
+{
+    FileInformation,
+    Settings,
+    TableStructure
+}
+
 /// <summary>
 ///     Manages application settings.
 ///     <br />
@@ -145,22 +152,10 @@ public static class SettingsManager
             NormalizeSessionPaths([value]).FirstOrDefault() ?? string.Empty;
     }
 
-    public static bool FileInformationExpanded
+    public static SidebarTab SelectedSidebarTab
     {
-        get => bool.Parse(Settings["file_information_expanded"]);
-        set => Settings["file_information_expanded"] = value.ToString();
-    }
-
-    public static bool SettingsExpanded
-    {
-        get => bool.Parse(Settings["settings_expanded"]);
-        set => Settings["settings_expanded"] = value.ToString();
-    }
-
-    public static bool TableStructureExpanded
-    {
-        get => bool.Parse(Settings["table_structure_expanded"]);
-        set => Settings["table_structure_expanded"] = value.ToString();
+        get => Enum.Parse<SidebarTab>(Settings["selected_sidebar_tab"]);
+        set => Settings["selected_sidebar_tab"] = value.ToString();
     }
 
     public static bool CollectionStatisticsExpanded
@@ -224,9 +219,7 @@ public static class SettingsManager
         DefaultDateIsToday = true;
         RestorePreviousSession = true;
         JsonForNewFiles = NewFileJsonPreference.AskEachTime;
-        FileInformationExpanded = false;
-        SettingsExpanded = true;
-        TableStructureExpanded = true;
+        SelectedSidebarTab = SidebarTab.FileInformation;
         CollectionStatisticsExpanded = true;
         LastPath = "";
         ScrollLastPosition = true;
@@ -293,6 +286,13 @@ public static class SettingsManager
                                 Debug.WriteLine($"Invalid JSON preference for {key}: {value}");
                             break;
 
+                        case "selected_sidebar_tab":
+                            if (Enum.TryParse(value, true, out SidebarTab tab) && Enum.IsDefined(tab))
+                                SelectedSidebarTab = tab;
+                            else
+                                Debug.WriteLine($"Invalid sidebar tab for {key}: {value}");
+                            break;
+
                         case "snapshots_per_file":
                             if (!TrySetSnapshotsPerFile(value))
                                 Debug.WriteLine($"Invalid snapshot count for {key}: {value}");
@@ -314,9 +314,6 @@ public static class SettingsManager
                         case "file_snapshots_enabled":
                         case "check_update_on_startup":
                         case "default_date_is_today":
-                        case "file_information_expanded":
-                        case "settings_expanded":
-                        case "table_structure_expanded":
                         case "collection_statistics_expanded":
                         case "scroll_last_position":
                             if (bool.TryParse(value, out _))

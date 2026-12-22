@@ -199,27 +199,9 @@ public partial class MainWindow : Window
         Top = SettingsManager.WindowTop;
         Width = SettingsManager.WindowWidth;
         Height = SettingsManager.WindowHeight;
-        FileInformationExpander.IsExpanded = SettingsManager.FileInformationExpanded;
-        SettingsExpander.IsExpanded = SettingsManager.SettingsExpanded;
-        TableStructureExpander.IsExpanded = SettingsManager.TableStructureExpanded;
+        SidebarTabs.SelectedValue = SettingsManager.SelectedSidebarTab;
         CollectionStatisticsExpander.IsExpanded = SettingsManager.CollectionStatisticsExpanded;
         _isApplyingSettings = false;
-    }
-
-    private void SidebarPanelExpansionChanged(object sender, RoutedEventArgs e)
-    {
-        if (_isApplyingSettings || !ReferenceEquals(sender, e.Source))
-            return;
-
-        SaveSidebarExpansionSettings();
-    }
-
-    private void SaveSidebarExpansionSettings()
-    {
-        SettingsManager.FileInformationExpanded = FileInformationExpander.IsExpanded;
-        SettingsManager.SettingsExpanded = SettingsExpander.IsExpanded;
-        SettingsManager.TableStructureExpanded = TableStructureExpander.IsExpanded;
-        SettingsManager.CollectionStatisticsExpanded = CollectionStatisticsExpander.IsExpanded;
     }
 
     private void DelimiterComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -488,7 +470,8 @@ public partial class MainWindow : Window
             SettingsManager.WindowTop = Top;
             SettingsManager.WindowWidth = Width;
             SettingsManager.WindowHeight = Height;
-            SaveSidebarExpansionSettings();
+            SettingsManager.SelectedSidebarTab = (SidebarTab)SidebarTabs.SelectedValue;
+            SettingsManager.CollectionStatisticsExpanded = CollectionStatisticsExpander.IsExpanded;
             SettingsManager.SaveToConfFile();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
@@ -847,10 +830,7 @@ public partial class MainWindow : Window
     private async Task CheckForUpdatesAsync(Func<Task<IReadOnlyList<AvailableUpdate>>> check, bool showPanel = true)
     {
         if (showPanel)
-        {
-            SettingsExpander.IsExpanded = true;
-            ProgramUpdatesPanel.BringIntoView();
-        }
+            OpenProgramUpdates();
 
         if (!CheckUpdatesButton.IsEnabled)
             return;
@@ -874,8 +854,8 @@ public partial class MainWindow : Window
             ShowUpdateStatus("Couldn’t check for updates. Please try again.");
         }
 
-        if (showPanel && SettingsExpander.IsExpanded)
-            ProgramUpdatesPanel.BringIntoView();
+        if (showPanel && SettingsTab.IsSelected)
+            SettingsScrollViewer.ScrollToEnd();
     }
 
     private void ShowUpdateStatus(string message, IReadOnlyList<AvailableUpdate>? updates = null, bool checking = false)
@@ -900,8 +880,13 @@ public partial class MainWindow : Window
 
     private void ShowProgramUpdates(object sender, RoutedEventArgs e)
     {
-        SettingsExpander.IsExpanded = true;
-        ProgramUpdatesPanel.BringIntoView();
+        OpenProgramUpdates();
+    }
+
+    private void OpenProgramUpdates()
+    {
+        SettingsTab.IsSelected = true;
+        SettingsScrollViewer.ScrollToEnd();
     }
 
     private void OpenUpdatePage(object sender, RequestNavigateEventArgs e)

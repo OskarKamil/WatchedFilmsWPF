@@ -69,6 +69,34 @@ function Invoke-ComboBoxItemClick([Windows.Controls.ComboBoxItem]$Item) {
     Pump-Dispatcher
 }
 
+function Invoke-TestMouseWheel([Windows.UIElement]$Target, [int]$Delta) {
+    $wheel = [Windows.Input.MouseWheelEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice, [Environment]::TickCount, $Delta)
+    $wheel.RoutedEvent = [Windows.UIElement]::PreviewMouseWheelEvent
+    $Target.RaiseEvent($wheel)
+    if (-not $wheel.Handled) {
+        $wheel.RoutedEvent = [Windows.UIElement]::MouseWheelEvent
+        $Target.RaiseEvent($wheel)
+    }
+    Update-TestLayout
+}
+
+function Assert-StatisticsWheel([Windows.UIElement]$Target, [string]$Description, [bool]$HasOverflow) {
+    $inner = [WatchedFilmsTracker.Source.Views.MainWindow]::FindAncestor[Windows.Controls.ScrollViewer]($Target)
+    $statistics.Content.ScrollToTop()
+    Update-TestLayout
+    Invoke-TestMouseWheel $Target -120
+    $downOffset = $statistics.Content.VerticalOffset
+    Assert-True ($inner.VerticalOffset -eq 0) "The $Description stays put while the panel can scroll."
+    Invoke-TestMouseWheel $Target 120
+    Assert-True ($downOffset -gt 0 -and $statistics.Content.VerticalOffset -lt $downOffset) "Wheeling over the $Description scrolls the statistics panel in both directions."
+    if ($HasOverflow) {
+        $statistics.Content.ScrollToEnd()
+        Update-TestLayout
+        Invoke-TestMouseWheel $Target -120
+        Assert-True ($inner.VerticalOffset -gt 0) "The $Description can still scroll when the panel reaches its end."
+    }
+}
+
 function Get-ControlBounds([string]$Name) {
     $control = $window.FindName($Name)
     $origin = $control.TranslatePoint([Windows.Point]::new(0, 0), $window.Content)
@@ -105,6 +133,15 @@ try {
 
     $defaultWidth = $window.Width
     Assert-True ($window.MinWidth -le $defaultWidth -and $defaultWidth -lt 1150) 'The default window fits below the former minimum width.'
+    $sidebar = $window.FindName('RightSidebar')
+    $sidebarTabs = $window.FindName('SidebarTabs')
+    $information = $window.FindName('FileInformationTab')
+    $settings = $window.FindName('SettingsTab')
+    $structure = $window.FindName('TableStructureTab')
+    $statistics = $window.FindName('CollectionStatisticsExpander')
+    Assert-True ($sidebarTabs -is [Windows.Controls.TabControl] -and
+        ($sidebarTabs.Items.Header -join '|') -ceq 'File information|Settings|Table structure' -and
+        $information.IsSelected -and $statistics.IsExpanded) 'The three sidebar tabs open on File information with statistics expanded below.'
     $filePanels = @{
         NewFilePanel = @('ButtonNewFile')
         OpenFilePanel = @('buttonOpenFile', 'buttonOpenLocally', 'buttonOpenContainingFolder', 'buttonOpenLocalFolder')
@@ -142,9 +179,15 @@ try {
         Pump-Dispatcher
         $savePanel = Get-ControlBounds 'SaveFilePanel'
         $about = Get-ControlBounds 'buttonAbout'
+        $sidebarBounds = Get-ControlBounds 'RightSidebar'
         Assert-True ($about.Left -ge $savePanel.Right -and $about.Top -ge $savePanel.Top -and
-            $about.Bottom -le $savePanel.Bottom -and $about.Right -le $window.Content.ActualWidth) "About fits to the right of Save at width $width."
+            $about.Bottom -le $savePanel.Bottom -and $about.Right -le $sidebarBounds.Left) "About fits between Save and the sidebar at width $width."
         $gridBounds = Get-ControlBounds 'TabControlMainWindow'
+        $tabBounds = Get-ControlBounds 'SidebarTabs'
+        $statsBounds = Get-ControlBounds 'CollectionStatisticsExpander'
+        Assert-True ($gridBounds.Right -le $sidebarBounds.Left -and $tabBounds.Top -eq $savePanel.Top -and
+            $tabBounds.Bottom -le $statsBounds.Top -and $statsBounds.Bottom -eq (Get-ControlBounds 'VersionBar').Top -and
+            $sidebarBounds.Right -eq $window.Content.ActualWidth) "The right column runs from the quick actions to the footer at width $width."
         $searchPanel = Get-ControlBounds 'SearchPanel'
         $columnsEnd = Get-ControlBounds 'buttoRenameColumn'
         Assert-True ($searchPanel.Top -ge $gridBounds.Bottom -and $searchPanel.Left -gt $columnsEnd.Right -and
@@ -164,6 +207,17 @@ try {
         }
     }
 
+    foreach ($height in @(480, 700, 950)) {
+        $window.Height = $height
+        Pump-Dispatcher
+        $statsBounds = Get-ControlBounds 'CollectionStatisticsExpander'
+        Assert-True ($sidebarTabs.ActualHeight -eq 300 -and $statsBounds.Top -eq (Get-ControlBounds 'SidebarTabs').Bottom + 3 -and
+            $statsBounds.Bottom -eq (Get-ControlBounds 'VersionBar').Top) "Tabs stay 300 px tall and statistics fill the remaining space at height $height."
+    }
+    $statistics.IsExpanded = $false
+    Pump-Dispatcher
+    Assert-True ($sidebarTabs.ActualHeight -eq 300) 'Collapsing statistics leaves the tab group at 300 px.'
+    $statistics.IsExpanded = $true
     $window.Width = $window.MinWidth
     $window.Height = $window.MinHeight
     Pump-Dispatcher
@@ -176,6 +230,17 @@ try {
     $gridBounds = Get-ControlBounds 'TabControlMainWindow'
     $searchPanel = Get-ControlBounds 'SearchPanel'
     Assert-True ($searchPanel.Bottom -le $footer.Top) 'Search stays above the footer at the minimum window size.'
+    $statsBounds = Get-ControlBounds 'CollectionStatisticsExpander'
+    foreach ($tab in $sidebarTabs.Items) {
+        $tab.IsSelected = $true
+        Pump-Dispatcher
+        Assert-True ($tab.Content.IsVisible -and $tab.Content.ViewportHeight -gt 0 -and
+            $statistics.Content.ViewportHeight -gt 0 -and $statistics.Content.IsVisible -and
+            $statsBounds.Equals((Get-ControlBounds 'CollectionStatisticsExpander')) -and
+            $statsBounds.Bottom -eq $footer.Top) "$($tab.Header) and statistics share the minimum-height window without moving the footer."
+    }
+    Assert-True ($sidebarTabs.ActualHeight -lt 300 -and $statsBounds.Height -ge 72) 'Short windows keep both sidebar sections accessible.'
+    $information.IsSelected = $true
     foreach ($name in @('buttonAddRecord', 'buttonDeleteFilmRecord', 'buttonSelectLast', 'buttonClearAll',
         'buttonAddColumn', 'buttoRemoveColumn', 'buttoRenameColumn')) {
         $bounds = Get-ControlBounds $name
@@ -207,7 +272,7 @@ try {
     Assert-True ($installed -eq "Installed $($window.DataContext.InstalledVersion)" -and
         $window.FindName('UpdateResults').Visibility -eq 'Collapsed') 'The installed version is visible before the first update check.'
     $pending = Start-TestUpdateCheck
-    Assert-True ($updatesPanel.Header -eq 'Program updates' -and $progress.Visibility -eq 'Visible' -and
+    Assert-True ($settings.IsSelected -and $updatesPanel.Header -eq 'Program updates' -and $progress.Visibility -eq 'Visible' -and
         $progress.IsIndeterminate -and -not $updateButton.IsEnabled -and
         $window.FindName('SettingsUpdateBlock').Text -eq 'Checking for updates…') 'Checking keeps the heading, shows progress and blocks repeated checks.'
 
@@ -219,10 +284,12 @@ try {
     $offers[1] = $constructor.Invoke(@($channelType::Beta, '0.16', 2, [uri]'https://github.com/OskarKamil/WatchedFilmsWPF/releases/tag/0.16-beta.2'))
     $pending.SetResult($offers)
     Pump-Dispatcher
-    $window.FindName('SettingsExpander').IsExpanded = $false
+    $information.IsSelected = $true
+    Pump-Dispatcher
     Invoke-WindowHandler 'ShowProgramUpdates' @($window, [Windows.RoutedEventArgs]::new())
     Update-TestLayout $window.MinWidth
-    Assert-True ($window.FindName('SettingsExpander').IsExpanded -and $notification.Visibility -eq 'Visible' -and
+    Assert-True ($settings.IsSelected -and $notification.Visibility -eq 'Visible' -and
+        $settings.Content.VerticalOffset -eq $settings.Content.ScrollableHeight -and
         $choices.Items.Count -eq 2 -and $updateButton.IsEnabled -and $updateButton.Content -eq 'Check for updates' -and
         $progress.Visibility -eq 'Collapsed') 'The notification opens both options in Settings and the check button remains reusable.'
     foreach ($index in 0, 1) {
@@ -297,6 +364,7 @@ try {
     Assert-True (-not $saveAll.IsEnabled -and $saveAllIcon.Opacity -eq 0.5) 'Save All starts disabled with a dimmed icon.'
     Assert-True ($window.FindName('JsonForNewFilesAskRadioButton').IsChecked -eq $true) 'New-file JSON preference defaults to Ask each time.'
 
+    $information.IsSelected = $true
     $films = [WatchedFilmsTracker.Source.Models.CommonCollections]::GetCommonCollectionByName('Films')
     Invoke-Manager 'CreateEmptyCollectionFile' @($films)
     # An unshown window does not generate tab containers; select the logical item explicitly.
@@ -328,13 +396,47 @@ try {
     [void]$newFile.RevertChanges()
     Pump-Dispatcher
 
-    foreach ($name in @('FileInformationExpander', 'SettingsExpander', 'TableStructureExpander', 'CollectionStatisticsExpander')) {
-        $window.FindName($name).IsExpanded = $true
-    }
-    $window.FindName('CollectionStatisticsPanel').FindName('StatisticsEditorExpander').IsExpanded = $true
+    $structure.IsSelected = $true
+    $panel = $window.FindName('CollectionStatisticsPanel')
+    $panel.FindName('StatisticsEditorExpander').IsExpanded = $true
     Update-TestLayout
     $applyChanges = $window.FindName('ApplyChangesButton')
     Assert-True ($applyChanges.ActualHeight -gt 0 -and $applyChanges.IsEnabled) "Apply changes is visible and enabled with an open collection in $configuration builds."
+
+    $resultItems = $panel.FindName('StatisticResultsItems')
+    foreach ($rowCount in 1, 50) {
+        $table = [Data.DataTable]::new()
+        [void]$table.Columns.Add('Total', [int])
+        foreach ($value in 1..$rowCount) { [void]$table.Rows.Add($value) }
+        $panel.DataContext.Results.Add([WatchedFilmsTracker.Source.Statistics.StatisticReportResult]::new(
+            'Sample totals', $table.DefaultView))
+        Update-TestLayout
+        $presenter = $resultItems.ItemContainerGenerator.ContainerFromIndex(0)
+        $grid = $resultItems.ItemTemplate.FindName('ResultGrid', $presenter)
+        $cell = $grid.Columns[0].GetCellContent($grid.Items[0])
+        Assert-StatisticsWheel $cell "$rowCount-row result grid" ($rowCount -eq 50)
+        $panel.DataContext.Results.Clear()
+    }
+
+    $editorList = $panel.FindName('ExistingStatisticsList')
+    foreach ($count in 1, 25) {
+        foreach ($index in 1..$count) {
+            $definition = [WatchedFilmsTracker.Source.Statistics.StatisticDefinition]::new()
+            $definition.Name = "Statistic $index"
+            $panel.DataContext.Definitions.Add($definition)
+        }
+        Update-TestLayout
+        $item = $editorList.ItemContainerGenerator.ContainerFromIndex(0)
+        Assert-StatisticsWheel $item "$count-item Modify statistics list" ($count -eq 25)
+        $panel.DataContext.Definitions.Clear()
+    }
+    $statistics.Content.ScrollToEnd()
+    Update-TestLayout
+    $statisticsOffset = $statistics.Content.VerticalOffset
+    $information.IsSelected = $true
+    Update-TestLayout
+    Assert-True ($statisticsOffset -gt 0 -and $statistics.Content.VerticalOffset -eq $statisticsOffset -and
+        $information.Content.VerticalOffset -eq 0 -and $window.CurrentWorkingFile() -eq $newFile) 'Switching sidebar tabs preserves the statistics scroll position and active collection.'
 
     # Lay out the popup offscreen so clicks reach the actual WPF item containers.
     $popup = $collectionType.Template.FindName('PART_Popup', $collectionType).Child
@@ -360,18 +462,18 @@ try {
     $pathBoxes = @($window.FindName('TextBoxFilePath'), $jsonPathBox)
     $longPath = 'C:\A folder with spaces\' + ('verylongpathsegment' * 20) + '\My films.csv'
     foreach ($box in $pathBoxes) { $box.SetCurrentValue([Windows.Controls.TextBox]::TextProperty, $longPath) }
-    $sidebar = $window.FindName('RightSidebar')
     foreach ($width in @($window.MinWidth, 1600)) {
         Update-TestLayout $width
-        Assert-True ([Math]::Abs($sidebar.ActualWidth - 340) -lt 0.1) "The sidebar stays 340 px wide in a $width px window with all panels expanded."
-        Assert-True ($sidebar.ExtentWidth -le $sidebar.ViewportWidth + 1) 'Expanded content cannot increase the sidebar width.'
+        Assert-True ([Math]::Abs($sidebar.ActualWidth - 340) -lt 0.1) "The sidebar stays 340 px wide in a $width px window."
+        Assert-True ($information.Content.ExtentWidth -le $information.Content.ViewportWidth + 1 -and
+            $statistics.Content.ExtentWidth -le $statistics.Content.ViewportWidth + 1) 'Long content fits within both sidebar sections.'
         foreach ($combo in @($delimiter, $collectionType)) {
             $availableWidth = $combo.ActualWidth
             $combo.Measure([Windows.Size]::new([double]::PositiveInfinity, [double]::PositiveInfinity))
             Assert-True ($availableWidth -ge $combo.DesiredSize.Width) "The full $($combo.Text) selection fits at window width $width."
         }
         foreach ($box in $pathBoxes) {
-            Assert-True ($box.LineCount -gt 2 -and $box.ActualWidth -le $sidebar.ViewportWidth) 'Long paths wrap within the available sidebar width.'
+            Assert-True ($box.LineCount -gt 2 -and $box.ActualWidth -le $information.Content.ViewportWidth) 'Long paths wrap within the available sidebar width.'
             Assert-True ($box.Parent.ActualWidth - $box.ActualWidth -lt 20) 'Path textboxes fill their bordered container.'
         }
     }
@@ -482,13 +584,8 @@ try {
     Invoke-WindowHandler 'JsonForNewFilesPreference_Click' @($yesRadio, [Windows.RoutedEventArgs]::new())
     Assert-True ([WatchedFilmsTracker.Source.Managers.SettingsManager]::JsonForNewFiles.ToString() -eq 'Yes') 'The Yes radio updates the new-file JSON preference.'
 
-    $expectedStates = @{
-        FileInformationExpander = $true
-        SettingsExpander = $false
-        TableStructureExpander = $false
-        CollectionStatisticsExpander = $true
-    }
-    foreach ($name in $expectedStates.Keys) { $window.FindName($name).IsExpanded = $expectedStates[$name] }
+    $structure.IsSelected = $true
+    $statistics.IsExpanded = $false
     Pump-Dispatcher
     # All collections are clean, so this exercises close-time settings persistence without dialogs.
     $window.Width = $window.MinWidth
@@ -498,14 +595,10 @@ try {
     [WatchedFilmsTracker.Source.Managers.SettingsManager]::LoadSettingsFromConfigFile()
     Assert-True ([WatchedFilmsTracker.Source.Managers.SettingsManager]::WindowWidth -eq $window.MinWidth) 'The compact window width survives saving and reloading settings.'
     Assert-True ([WatchedFilmsTracker.Source.Managers.SettingsManager]::JsonForNewFiles.ToString() -eq 'Yes') 'The new-file JSON preference survives saving and reloading settings.'
-    Assert-True ([WatchedFilmsTracker.Source.Managers.SettingsManager]::FileInformationExpanded -and
-        -not [WatchedFilmsTracker.Source.Managers.SettingsManager]::SettingsExpanded -and
-        -not [WatchedFilmsTracker.Source.Managers.SettingsManager]::TableStructureExpanded -and
-        [WatchedFilmsTracker.Source.Managers.SettingsManager]::CollectionStatisticsExpanded) 'Expanded-panel preferences survive saving and reloading program settings.'
+    $information.IsSelected = $true
+    $statistics.IsExpanded = $true
     Invoke-WindowHandler 'ApplyUserSettingsToTheProgram' @()
-    foreach ($name in $expectedStates.Keys) {
-        Assert-True ($window.FindName($name).IsExpanded -eq $expectedStates[$name]) "Reloaded settings restore $name."
-    }
+    Assert-True ($structure.IsSelected -and -not $statistics.IsExpanded) 'Reloaded settings restore the selected sidebar tab and collapsed statistics.'
 }
 finally {
     if ($window -ne $null) {

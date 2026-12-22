@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Input;
 using WatchedFilmsTracker.Source.ManagingRecords;
 using WatchedFilmsTracker.Source.Statistics;
 using WatchedFilmsTracker.Source.ViewModels;
@@ -47,6 +48,20 @@ public partial class StatisticsPanel : UserControl
     public Task RefreshAsync()
     {
         return Session?.RefreshAsync() ?? Task.CompletedTask;
+    }
+
+    private void StatisticsItems_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (Parent is not ScrollViewer viewer ||
+            (e.Delta > 0 ? viewer.VerticalOffset <= 0 : viewer.VerticalOffset >= viewer.ScrollableHeight))
+            return;
+
+        // Bypass the nested ScrollViewer while the panel can still move in this direction.
+        viewer.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+        {
+            RoutedEvent = MouseWheelEvent
+        });
+        e.Handled = true;
     }
 
     private async void Refresh_Click(object sender, RoutedEventArgs e)

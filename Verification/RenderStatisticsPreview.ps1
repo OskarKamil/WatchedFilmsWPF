@@ -1,5 +1,5 @@
 param(
-    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net8.0-windows7.0\WatchedFilmsTracker.dll'),
+    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net11.0-windows\win-x64\WatchedFilmsTracker.dll'),
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\artifacts\previews')
 )
 
@@ -23,13 +23,16 @@ function Pump-Dispatcher {
     [Windows.Threading.Dispatcher]::PushFrame($frame)
 }
 
-function Save-Visual([Windows.FrameworkElement]$Visual, [int]$Width, [string]$Path) {
+function Save-Visual([Windows.FrameworkElement]$Visual, [int]$Width, [string]$Path,
+                     [double]$ViewportHeight = [double]::PositiveInfinity) {
     # Expander templates/data-bound children may settle after the first offscreen layout pass.
     for ($pass = 0; $pass -lt 3; $pass++) {
         Pump-Dispatcher
         $Visual.InvalidateMeasure()
-        $Visual.Measure([Windows.Size]::new($Width, [double]::PositiveInfinity))
-        $height = [int][Math]::Ceiling($Visual.DesiredSize.Height)
+        $Visual.Measure([Windows.Size]::new($Width, $ViewportHeight))
+        $height = if ([double]::IsInfinity($ViewportHeight)) {
+            [int][Math]::Ceiling($Visual.DesiredSize.Height)
+        } else { $ViewportHeight }
         $Visual.Arrange([Windows.Rect]::new(0, 0, $Width, $height))
         $Visual.UpdateLayout()
     }
@@ -59,7 +62,7 @@ function Get-VisualDescendants([Windows.DependencyObject]$Visual) {
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 [WatchedFilmsTracker.Source.Managers.SettingsManager]::LoadDefaultSettings()
 $films = [WatchedFilmsTracker.Source.Models.CommonCollections]::GetCommonCollectionByName('Films')
-$file = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new($films)
+$file = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new($films)
 $file.Metadata.StatisticsSettings.LoadOnOpen = $false
 $file.Metadata.StoreInJson = $true
 foreach ($name in @('Count by release year', 'Count by watched year', 'Average rating')) {
@@ -96,7 +99,7 @@ try {
     Write-Output 'PASS: Successful result tables collapse the empty error text above the grid.'
     $panel.FindName('StatisticsEditorExpander').IsExpanded = $false
     Save-Visual $border 340 (Join-Path $OutputDirectory 'statistics-panel-folded-preview.png')
-    $emptyFile = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new($films)
+    $emptyFile = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new($films)
     $emptyFile.Metadata.StoreInJson = $true
     $panel.ShowCollection($emptyFile)
     Save-Visual $border 340 (Join-Path $OutputDirectory 'statistics-empty-preview.png')
@@ -113,23 +116,32 @@ $csvPath = [string](Join-Path $testRoot 'My films.csv')
 $jsonPath = [IO.Path]::ChangeExtension($csvPath, '.metadata.json')
 $window = $null
 try {
-    [IO.File]::WriteAllText($csvPath, "Title`tRelease Year`r`nExample`t2024`r`n")
-    [IO.File]::WriteAllText($jsonPath, '{"collectionType":"Films","statisticsSettings":{"loadOnOpen":false}}')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Fixtures\Collections\films-basic.csv') -Destination $csvPath
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Fixtures\Collections\films-basic.metadata.json') -Destination $jsonPath
     Set-Location -LiteralPath $testRoot
     [Environment]::CurrentDirectory = $testRoot
-    $window = [WatchedFilmsTracker.MainWindow]::new()
+    $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
     $managerType = $assembly.GetType('WatchedFilmsTracker.Source.Managers.OpenedFilesManager', $true)
-    $arguments = [object[]]::new(1); $arguments[0] = $csvPath
-    [void]$managerType.GetMethod('CreateNewWorkingFile', [Reflection.BindingFlags]'Static,Public,NonPublic').Invoke($null, $arguments)
-    $tabs = $managerType.GetProperty('TabsOfOpenedFiles', [Reflection.BindingFlags]'Static,Public,NonPublic').GetValue($null)
-    $window.FindName('TabControlMainWindow').SelectedItem = $tabs[$tabs.Count - 1]
-    $information = $window.FindName('FileInformationExpander')
-    $information.IsExpanded = $true
-    Pump-Dispatcher
-    Save-Visual $information 323 (Join-Path $OutputDirectory 'file-information-preview.png')
+    $managerType::CreateNewCollectionFile($csvPath)
+    $window.FindName('TabControlMainWindow').SelectedIndex = 0
+    $window.FindName('FileInformationTab').IsSelected = $true
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($window.FindName('CollectionStatisticsPanel').DataContext.IsBusy) {
+        if ($timer.Elapsed.TotalSeconds -gt 30) { throw 'Timed out waiting for sample statistics.' }
+        Pump-Dispatcher
+    }
+    # Render children before the window assigns their offsets in the main grid.
+    Save-Visual $window.FindName('SidebarTabs') 340 (Join-Path $OutputDirectory 'file-information-preview.png')
     $window.FindName('TextBoxFilePath').Text = 'C:\Collections with spaces\' + ('longfolder' * 8) + '\My films.csv'
     $window.FindName('TextBoxCompanionPath').Text = 'C:\Collections with spaces\' + ('longfolder' * 8) + '\My films.metadata.json'
-    Save-Visual $window.FindName('RightSidebar').Content 323 (Join-Path $OutputDirectory 'sidebar-preview.png')
+    Save-Visual $window.FindName('RightSidebar') 340 (Join-Path $OutputDirectory 'sidebar-preview.png') 635
+    $window.FindName('TextBoxFilePath').Text = 'C:\Collections\My films.csv'
+    $window.FindName('TextBoxCompanionPath').Text = 'C:\Collections\My films.metadata.json'
+    Save-Visual $window.Content 1230 (Join-Path $OutputDirectory 'main-window-preview.png') 760
+    $window.FindName('SettingsTab').IsSelected = $true
+    Save-Visual $window.Content 1008 (Join-Path $OutputDirectory 'settings-preview.png') 661
+    $window.FindName('TableStructureTab').IsSelected = $true
+    Save-Visual $window.Content 844 (Join-Path $OutputDirectory 'table-structure-preview.png') 510
 }
 finally {
     if ($window -ne $null) {
