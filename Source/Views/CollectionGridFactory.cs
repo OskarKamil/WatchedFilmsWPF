@@ -25,6 +25,13 @@ internal static class CollectionGridFactory
             HorizontalAlignment = HorizontalAlignment.Left,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Visible
         };
+        if (!SystemParameters.HighContrast)
+        {
+            recordsGrid.Resources[SystemColors.InactiveSelectionHighlightBrushKey] =
+                new SolidColorBrush(Color.FromRgb(0x49, 0x61, 0x7F));
+            recordsGrid.Resources[SystemColors.InactiveSelectionHighlightTextBrushKey] = Brushes.White;
+        }
+
         ScrollViewer.SetCanContentScroll(recordsGrid, true);
         ScrollViewer.SetVerticalScrollBarVisibility(recordsGrid, ScrollBarVisibility.Auto);
         ScrollViewer.SetHorizontalScrollBarVisibility(recordsGrid, ScrollBarVisibility.Auto);

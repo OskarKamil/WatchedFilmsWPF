@@ -1,7 +1,4 @@
 Immediate (This update):
-- The # column should not be able to be removed.
-- When selecting multiple cells in DataGrid, and then switching focus to another element (search box for example), the unfocused selected cell colour are not very visible.
-- The statistics tables on side panel are scrollable and when mouse is on the table, it blocks scrolling the whole panel.
 - Default date is today tick in settings.
     - Move it to per csv file settings.
     - Drop down menu with list of columns to which it should apply to.
@@ -19,6 +16,7 @@ Immediate (This update):
 	    - In the code, shall we create a class that is responsible for transitioning from older version to a newer one?
 	        - Shall we create a method called something along the lines 0.14 to 0.15?
 - Previously right-click on a record would show a context menu that would lead to Google Search, and it would take the film title and release year. Now I've made it more generic so need to think how to re-implement it.
+- Release Year column when new file is created from a default examples, its column type is String instead of Date.
 
 Upcoming (Next update):
 - Allow creating and renaming custom collection types in File information.
