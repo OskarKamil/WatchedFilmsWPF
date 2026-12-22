@@ -24,7 +24,7 @@ Parts of this app were developed with AI assistance.
 - **Statistics:** Access simple statistics such as average rating per film and films watched per day or week.
 - **Sorting:** Sort films by title, release year, watch date, personal rating, or comments for better organisation.
 - **Search:** Utilise the search bar to effortlessly find a film by title, release year, or any other film detail.
-- **Portability:** Store your list of films within the program folder, making the application a portable choice.
+- **Portable settings:** Keep `settings.conf` beside the executable and choose where to store collections.
 
 Collection metadata and saved SQL statistics use a JSON companion file.
 See [collection files and statistics](docs/architecture.md) for the format, refresh settings, and project
@@ -49,6 +49,21 @@ the side menu
 - **Development Environment:** Visual Studio .NET
 - **.NET Framework:** The .NET Framework is required, which is typically pre-installed on Windows systems.
 - **Additional Libraries:** None
+
+## Collections and snapshots
+
+Choose **Program Settings → Collections → Choose folder** or use **Save to collections folder** for the first time.
+Keep the suggested name `MyCollections` or enter your own. The folder picker opens in Documents. Select the parent
+folder, such as Documents, to create `Documents\MyCollections`. You can also use **Open file**, **Save** and **Save as**
+without setting up a collections folder.
+
+Snapshots work immediately. They go to `Documents\WatchedFilmsTracker\Snapshots` until you choose a collections
+folder, then to `Snapshots` inside it. Under **Program Settings → File snapshots**, choose a separate folder,
+open the current one or return to the automatic location. When you change locations, you can move the entire old
+folder or leave its contents where they are.
+
+Earlier versions used `MyData` and `filesSnapshot` beside the program. Those folders are left untouched.
+Use **Open file** to access an old collection. Keep its `.metadata.json` companion beside it when moving files manually.
 
 ## Dates and column types
 
@@ -92,7 +107,9 @@ on startup**. When an update is available, the notification at the bottom of the
 
 Choose **Stable** for everyday use. If a newer beta or preview is available, you can choose it separately for
 testing. Select **View on GitHub** beside the version you want to read the release notes and download the update.
-Close the app before replacing the program files. Keep your settings and collection files.
+Close the app before replacing the program files. Keep `settings.conf` and any older collection or snapshot folders.
+Run the app from a writable folder so it can save settings. If folder paths change on another computer, choose
+the new locations in Program Settings.
 
 ## Contributing
 

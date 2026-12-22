@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using WatchedFilmsTracker.Source.Managers;
 
 namespace WatchedFilmsTracker.Source.BackgroundServices;
 
@@ -11,14 +12,20 @@ internal static class FileChangesSnapshotService
 {
     private const string SnapshotFormat = "'snapshot_'yyyyMMdd_HHmmss_fffffff";
 
-    public static string CreateNewSnapshot(string path)
+    internal static string HistoryFolder(string snapshots, string path)
     {
         // Use the full Windows path so equally named files have separate histories.
         string fullPath = Path.GetFullPath(path);
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(fullPath.ToUpperInvariant()));
         string name = Path.GetFileName(fullPath);
-        string directory = Path.Combine(AppContext.BaseDirectory, "filesSnapshot",
+        return Path.Combine(snapshots,
             $"{name[..Math.Min(name.Length, 100)]}_{Convert.ToHexString(hash, 0, 8)}");
+    }
+
+    public static string CreateNewSnapshot(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        string directory = HistoryFolder(StorageFolders.Current.Snapshots, fullPath);
 
         try
         {

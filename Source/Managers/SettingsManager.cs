@@ -57,9 +57,9 @@ public enum SidebarTab
 public static class SettingsManager
 {
     public const double MinimumWindowWidth = 860;
-    private const string ConfigFilepath = "settings.conf";
     private const int DefaultSnapshotsPerFile = 5;
     private static readonly Dictionary<string, string> Settings = new();
+    private static string ConfigFilepath => Path.Combine(AppContext.BaseDirectory, "settings.conf");
 
     public static NewFileJsonPreference JsonForNewFiles
     {
@@ -80,6 +80,19 @@ public static class SettingsManager
     {
         get => !Settings.TryGetValue("file_snapshots_enabled", out string? value) || bool.Parse(value);
         set => Settings["file_snapshots_enabled"] = value.ToString();
+    }
+
+    public static string CollectionsFolder
+    {
+        get => Settings.GetValueOrDefault("collections_folder", string.Empty);
+        set => Settings["collections_folder"] = value;
+    }
+
+    // Empty means the location follows the collections folder, including on first setup.
+    public static string CustomSnapshotsFolder
+    {
+        get => Settings.GetValueOrDefault("custom_snapshots_folder", string.Empty);
+        set => Settings["custom_snapshots_folder"] = value;
     }
 
     public static int SnapshotsPerFile
@@ -207,6 +220,8 @@ public static class SettingsManager
     {
         Settings.Clear();
         AutoSave = false;
+        CollectionsFolder = string.Empty;
+        CustomSnapshotsFolder = string.Empty;
         FileSnapshotsEnabled = true;
         SnapshotsPerFile = DefaultSnapshotsPerFile;
         CheckUpdateOnStartup = false;
@@ -320,6 +335,21 @@ public static class SettingsManager
                                 Debug.WriteLine($"Invalid bool value for {key}: {value}");
                             break;
 
+                        case "collections_folder":
+                        case "custom_snapshots_folder":
+                            if (Path.IsPathFullyQualified(value))
+                                try
+                                {
+                                    Settings[key] = Path.TrimEndingDirectorySeparator(Path.GetFullPath(value));
+                                }
+                                catch (Exception exception) when (exception is ArgumentException or IOException
+                                                                      or NotSupportedException)
+                                {
+                                    Debug.WriteLine($"Invalid folder for {key}: {exception.Message}");
+                                }
+
+                            break;
+
                         // STRING
                         case "last_path":
                             Settings[key] = value; // Directly save the string
@@ -345,7 +375,17 @@ public static class SettingsManager
             string.Empty
         };
         foreach (var kvp in Settings) lines.Add($"{kvp.Key} = {kvp.Value}");
-        File.WriteAllLines(ConfigFilepath, lines);
+        string temporary = ConfigFilepath + $".{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllLines(temporary, lines);
+            File.Move(temporary, ConfigFilepath, true);
+        }
+        finally
+        {
+            if (File.Exists(temporary))
+                File.Delete(temporary);
+        }
     }
 
     private static string CleanKey(string key)

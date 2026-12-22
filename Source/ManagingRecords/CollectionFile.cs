@@ -173,11 +173,18 @@ public class CollectionFile
         return view.RecordsGrid;
     }
 
-    public bool DoesExistInLocalMyDataFolder()
+    public bool IsInCollectionsFolder()
     {
-        return !string.IsNullOrEmpty(Filepath) &&
-               string.Equals(Path.GetFileName(Path.GetDirectoryName(Filepath)), "MyData",
-                   StringComparison.OrdinalIgnoreCase);
+        return !string.IsNullOrEmpty(Filepath) && StorageFolders.Same(
+            Path.GetDirectoryName(Filepath), SettingsManager.CollectionsFolder);
+    }
+
+    internal void Relocate(string path)
+    {
+        // The folder moved on disk. Keep the live grid, pending edits and dirty flag intact.
+        Filepath = path;
+        Metadata.SidecarPath = CompanionFilePath;
+        FileSaved?.Invoke(this, EventArgs.Empty);
     }
 
     public bool DoesExistOnDisk()
@@ -267,15 +274,35 @@ public class CollectionFile
     /// <returns>
     ///     Returns true if user pressed Save. Returns false if user pressed Cancel or closed the window.
     /// </returns>
-    public bool SaveAs()
+    public bool SaveAs(string? collectionsFolder = null)
     {
         SaveFileDialog saveFileDialog = new SaveFileDialog
         {
-            Title = "Save file as",
+            Title = collectionsFolder == null ? "Save file as" : "Save to collections folder",
             Filter = "Text files (*.txt), (*.csv)|*.txt;*.csv"
         };
         saveFileDialog.FileOk += (_, eventArgs) =>
         {
+            if (collectionsFolder != null && !StorageFolders.Same(
+                    Path.GetDirectoryName(saveFileDialog.FileName), collectionsFolder))
+            {
+                eventArgs.Cancel = true;
+                MessageBox.Show(Application.Current?.MainWindow!,
+                    $"Choose a file in '{collectionsFolder}'. Use Save As to save elsewhere.",
+                    "Save to collections folder", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (collectionsFolder != null && !File.Exists(saveFileDialog.FileName) &&
+                File.Exists(MetadataStore.GetSidecarPath(saveFileDialog.FileName)))
+            {
+                eventArgs.Cancel = true;
+                MessageBox.Show(Application.Current?.MainWindow!,
+                    "A JSON companion already uses this name. Choose a different file name.",
+                    "Save to collections folder", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
             if (OpenedFilesManager.FindOpenFile(saveFileDialog.FileName, this) != null)
             {
                 eventArgs.Cancel = true;
@@ -285,7 +312,13 @@ public class CollectionFile
             }
         };
 
-        if (!string.IsNullOrEmpty(Filepath))
+        if (collectionsFolder != null)
+        {
+            saveFileDialog.InitialDirectory = collectionsFolder;
+            saveFileDialog.DefaultExt = ".csv";
+            saveFileDialog.FileName = string.IsNullOrEmpty(Filepath) ? "Collection.csv" : Path.GetFileName(Filepath);
+        }
+        else if (!string.IsNullOrEmpty(Filepath))
         {
             string parentDirectory = Directory.GetParent(Filepath)?.FullName!;
             if (!string.IsNullOrEmpty(parentDirectory)) saveFileDialog.InitialDirectory = parentDirectory;

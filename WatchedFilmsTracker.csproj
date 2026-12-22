@@ -71,7 +71,6 @@
         <Resource Include="Assets\ButtonIcons\search.png"/>
         <Resource Include="Assets\ButtonIcons\searchInternetForFilm.png"/>
         <Resource Include="Assets\ButtonIcons\x.png"/>
-        <Resource Include="Assets\DialogIcons\moveFile.png"/>
         <Resource Include="Assets\ButtonIcons\newFile.png"/>
         <Resource Include="Assets\ButtonIcons\newVersion.png"/>
         <Resource Include="Assets\ButtonIcons\off2.png"/>
@@ -93,12 +92,6 @@
         <Resource Include="Assets\TabIcons\films.png"/>
         <Resource Include="Assets\TabIcons\games.png"/>
         <Resource Include="Assets\TabIcons\series.png"/>
-    </ItemGroup>
-
-    <ItemGroup>
-        <Compile Update="Source\Views\MoveOriginalDialog.xaml.cs">
-            <SubType>Code</SubType>
-        </Compile>
     </ItemGroup>
 
     <ItemGroup>

@@ -59,10 +59,6 @@ public partial class MainWindow : Window
         if (SettingsManager.CheckUpdateOnStartup)
             _ = CheckForUpdatesAsync(CheckForUpdateService.CheckAsync, false);
 
-        //LOCAL FILES SERVICE
-        // localFilmsFilesService = new LocalFilmsFilesService(collectionFile);
-        // LocalFilmsFilesService.CreateMyDataFolderIfNotExist();
-
         //TABCONTROL
         OpenedFilesManager.TabControl = TabControlMainWindow;
         TabControlMainWindow.ItemsSource = OpenedFilesManager.TabsOfOpenedFiles;
@@ -195,6 +191,7 @@ public partial class MainWindow : Window
         autosaveBox.IsChecked = SettingsManager.AutoSave;
         FileSnapshotsCheckBox.IsChecked = SettingsManager.FileSnapshotsEnabled;
         SnapshotsPerFileTextBox.Text = SettingsManager.SnapshotsPerFile.ToString(CultureInfo.InvariantCulture);
+        RefreshFolderSettings();
         checkboxCheckForUpdatesStartup.IsChecked = SettingsManager.CheckUpdateOnStartup;
         checkboxScrollLastPosition.IsChecked = SettingsManager.ScrollLastPosition;
         checkboxReopenLastFiles.IsChecked = SettingsManager.RestorePreviousSession;
@@ -295,21 +292,6 @@ public partial class MainWindow : Window
     {
         Button button = sender as Button;
         button.ContextMenu.IsOpen = true;
-    }
-
-    private void ButtonOpenFileLocally_Click(object sender, RoutedEventArgs e)
-    {
-        OpenFileDialog openFileDialog = new OpenFileDialog();
-        openFileDialog.Title = "Open file";
-        openFileDialog.Filter = "Text files (*.txt), (*.csv)|*.txt;*.csv";
-
-        string programDirectory = Environment.CurrentDirectory;
-        string myDataDirectory = Path.Combine(programDirectory, "MyData");
-        if (!Directory.Exists(myDataDirectory)) Directory.CreateDirectory(myDataDirectory);
-
-        openFileDialog.InitialDirectory = myDataDirectory;
-
-        if (openFileDialog.ShowDialog() == true) OpenedFilesManager.CreateNewCollectionFile(openFileDialog.FileName);
     }
 
     private void CheckBoxAutoSave(object sender, RoutedEventArgs e)
@@ -525,7 +507,18 @@ public partial class MainWindow : Window
             SettingsManager.WindowHeight = Height;
             SettingsManager.SelectedSidebarTab = sidebarBeforeClose;
             SettingsManager.CollectionStatisticsExpanded = CollectionStatisticsExpander.IsExpanded;
-            SettingsManager.SaveToConfFile();
+            try
+            {
+                SettingsManager.SaveToConfFile();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                e.Cancel = MessageBox.Show(this,
+                               $"Could not save settings beside the application.\n\n{exception.Message}\n\n" +
+                               "Exit without saving your settings and session?",
+                               "Program settings", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+                           != MessageBoxResult.Yes;
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or InvalidOperationException)
@@ -629,11 +622,6 @@ public partial class MainWindow : Window
                 "Restore previous session", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private void OpenLocalFolderButton_Click(object sender, RoutedEventArgs e)
-    {
-        LocalFilmsFilesService.OpenMyDataDirectoryFileExplorer();
-    }
-
     /// <summary>
     ///     Checks if DataContext of RadioButton is of CellDataType.
     ///     Finds ColumnInformation associated with RadioButton.
@@ -693,21 +681,6 @@ public partial class MainWindow : Window
     private void SaveButtonAction(object sender, RoutedEventArgs e)
     {
         GetCurrentlyOpenedTabWorkingTextFile()?.Save();
-    }
-
-    private void SaveLocally(object sender, RoutedEventArgs e)
-    {
-        if (GetCurrentlyOpenedTabWorkingTextFile() is not CollectionFile collectionFile)
-            return;
-
-        try
-        {
-            new LocalFilmsFilesService(collectionFile).SaveFileInProgramDirectory();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            MessageBox.Show(this, exception.Message, "Save locally", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
     }
 
     private void searchClearButton_ClearText(object sender, RoutedEventArgs e)
@@ -790,7 +763,7 @@ public partial class MainWindow : Window
             CanEditSelectedColumn = collection?.GetDataGridManager().SelectedEditableColumnIndex >= 0,
             HasUnsavedChanges = collection?.HasUnsavedChanges == true,
             CanOpenContainingFolder = collection?.DoesExistOnDisk() == true,
-            CanSaveLocally = collection != null && !collection.DoesExistInLocalMyDataFolder()
+            CanSaveLocally = collection != null && !collection.IsInCollectionsFolder()
         };
     }
 

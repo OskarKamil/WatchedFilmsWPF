@@ -73,19 +73,34 @@ Unknown collection types are displayed by their stored name and use a generic ic
 survives save/reopen. Unrecognized JSON properties and newer schema numbers are retained so an older application does
 not silently discard newer metadata.
 
+## Storage locations
+
+The app reads and writes `settings.conf` in `AppContext.BaseDirectory`, even when launched from another working
+directory. The optional `collections_folder` and `custom_snapshots_folder` settings store full Windows paths.
+With both unset, normal Open and Save As work anywhere. The collections shortcuts prompt for a folder name and
+parent directory on first use. Saving a collection there uses Save As semantics and keeps the original file.
+
+`StorageFolders` resolves automatic snapshot storage to `Documents\WatchedFilmsTracker\Snapshots` or
+`<collections folder>\Snapshots`. A custom location takes precedence until the user selects **Use automatic location**.
+If a destination changes, the user can leave files in place, move the entire old folder or cancel. Moves require
+a new destination. They include subfolders and companions. Moved collections retain their open tabs, pending
+edits, saved session paths and snapshot histories. Moving across drives copies the tree before removing originals.
+The app leaves legacy `MyData` and `filesSnapshot` directories alone.
+
 ## File snapshots
 
-Before overwriting an existing CSV or TXT collection, the app copies the exact file on disk into `filesSnapshot`
-beside the executable. Each file has its own folder named after the file with a short identifier for its full path.
+Before overwriting an existing CSV or TXT collection, the app copies the exact file on disk into the active
+snapshots folder. Each file has its own folder named after the file with a short identifier for its full path.
 Save All, Save As and autosave on tab close use the same rule. A first save to a new path and changes made only to a
 JSON companion create no snapshot. If the backup fails, the app cancels the overwrite and keeps the edits open.
 
 **Program Settings → File snapshots** defaults to enabled with five previous versions per file. Enter a positive whole
-number
-to change the limit. Each file's history is trimmed on its next successful overwrite with snapshots enabled. Turning
+number to change the limit. Each file's history is trimmed on its next successful overwrite with snapshots enabled.
+Turning
 snapshots off leaves existing backups in place.
 
-To recover a version, copy the desired timestamped file out of `filesSnapshot` and open the copy in the app to check
+To recover a version, select **Program Settings → File snapshots → Open folder**.
+Copy the desired timestamped file to another location and open the copy in the app to check
 its contents. The timestamps use UTC. Snapshots include the collection data only. JSON companions are separate.
 
 ## Responsibilities
@@ -157,6 +172,7 @@ pwsh -NoProfile -STA -File Verification/VerifyStatisticsUi.ps1
 pwsh -NoProfile -STA -File Verification/VerifyDelimiters.ps1
 pwsh -NoProfile -STA -File Verification/VerifyFilePreferences.ps1
 pwsh -NoProfile -STA -File Verification/VerifyFileSnapshots.ps1
+pwsh -NoProfile -STA -File Verification/VerifyStorageFolders.ps1
 pwsh -NoProfile -STA -File Verification/VerifyMainWindow.ps1
 pwsh -NoProfile -STA -File Verification/VerifyCompanionLifecycle.ps1
 pwsh -NoProfile -STA -File Verification/VerifySessionLifecycle.ps1

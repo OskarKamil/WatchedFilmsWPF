@@ -137,6 +137,7 @@ function Update-TestLayout([int]$Width = 1250) {
 
 $originalLocation = (Get-Location).Path
 $originalDirectory = [Environment]::CurrentDirectory
+$originalBase = [AppContext]::GetData('APP_CONTEXT_BASE_DIRECTORY')
 $testRoot = [string](Join-Path ([IO.Path]::GetTempPath()) ('WatchedFilmsTrackerMainWindow-' + [Guid]::NewGuid().ToString('N')))
 [void][IO.Directory]::CreateDirectory($testRoot)
 $csvPath = [string](Join-Path $testRoot 'collection.csv')
@@ -147,6 +148,7 @@ $window = $null
 try {
     Set-Location -LiteralPath $testRoot
     [Environment]::CurrentDirectory = $testRoot
+    [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $testRoot)
     $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
     Pump-Dispatcher
     $programInformationType = $assembly.GetType('WatchedFilmsTracker.Source.ProgramInformation', $true)
@@ -217,7 +219,7 @@ try {
             $searchPanel.Top -lt $columnsEnd.Bottom -and [Math]::Abs($searchPanel.Right - $gridBounds.Right) -lt 1 -and
             $searchPanel.Contains((Get-ControlBounds 'clearSearchButton'))) "Search fits beside the edit buttons at the grid's right edge at width $width."
         if ($width -eq $window.MinWidth) {
-            Assert-True ($folderButton.Content.Children[1].Visibility -eq 'Collapsed' -and $folderButton.ToolTip -eq 'Open local folder' -and
+            Assert-True ($folderButton.Content.Children[1].Visibility -eq 'Collapsed' -and $folderButton.ToolTip -eq 'Open collections folder' -and
                 $folderButton.Content.Children[0].ActualWidth -gt 0) 'Compact file actions keep their icons and tooltips.'
         } elseif ($width -eq 1600) {
             Assert-True ($folderButton.Content.Children[1].Visibility -eq 'Visible') 'Widening the window shows the folder label.'
@@ -704,6 +706,7 @@ finally {
     }
     Set-Location -LiteralPath $originalLocation
     [Environment]::CurrentDirectory = $originalDirectory
+    [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $originalBase)
     $resolvedRoot = [IO.Path]::GetFullPath($testRoot)
     if (-not $resolvedRoot.StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()), [StringComparison]::OrdinalIgnoreCase)) {
         throw 'Refusing cleanup outside the system temporary directory.'

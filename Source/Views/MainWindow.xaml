@@ -14,8 +14,8 @@
     <Window.Resources>
         <converters:DataTypeComparisonConverter x:Key="DataTypeComparisonConverter" />
         <converters:MinimumSizeVisibilityConverter x:Key="PrimaryFileLabelVisibility" MinimumSize="610" />
-        <converters:MinimumSizeVisibilityConverter x:Key="FileLabelVisibility" MinimumSize="860" />
-        <converters:MinimumSizeVisibilityConverter x:Key="FolderLabelVisibility" MinimumSize="1070" />
+        <converters:MinimumSizeVisibilityConverter x:Key="FileLabelVisibility" MinimumSize="955" />
+        <converters:MinimumSizeVisibilityConverter x:Key="FolderLabelVisibility" MinimumSize="1190" />
         <converters:MinimumSizeVisibilityConverter x:Key="TableLabelVisibility" MinimumSize="660" />
         <converters:MinimumSizeVisibilityConverter x:Key="ToolbarSpacing" MinimumSize="210" />
 
@@ -219,11 +219,11 @@
                             <TextBlock Text="Open file" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="buttonOpenLocally" ToolTip="Open locally"
+                    <Button x:Name="buttonOpenLocally" ToolTip="Open from collections folder"
                             Click="ButtonOpenFileLocally_Click">
                         <StackPanel Orientation="Horizontal">
                             <Image Source="/Assets/ButtonIcons/loadLocally.png" />
-                            <TextBlock Style="{StaticResource SecondaryFileLabelStyle}" />
+                            <TextBlock Style="{StaticResource SecondaryFileLabelStyle}" Text="Open from collections" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="buttonOpenContainingFolder" ToolTip="Open containing folder"
@@ -234,11 +234,11 @@
                             <TextBlock Style="{StaticResource FolderLabelStyle}" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="buttonOpenLocalFolder" ToolTip="Open local folder"
+                    <Button x:Name="buttonOpenLocalFolder" ToolTip="Open collections folder"
                             Click="OpenLocalFolderButton_Click">
                         <StackPanel Orientation="Horizontal">
                             <Image Source="/Assets/ButtonIcons/openLocalFolder.png" />
-                            <TextBlock Style="{StaticResource FolderLabelStyle}" />
+                            <TextBlock Style="{StaticResource FolderLabelStyle}" Text="Collections folder" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -269,12 +269,12 @@
                             <TextBlock Style="{StaticResource PrimaryFileLabelStyle}" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="buttonSaveLocally" ToolTip="Save locally"
+                    <Button x:Name="buttonSaveLocally" ToolTip="Save to collections folder"
                             IsEnabled="{Binding CollectionActions.CanSaveLocally}"
                             Click="SaveLocally">
                         <StackPanel Orientation="Horizontal">
                             <Image Source="/Assets/ButtonIcons/saveLocally.png" />
-                            <TextBlock Style="{StaticResource SecondaryFileLabelStyle}" />
+                            <TextBlock Style="{StaticResource SecondaryFileLabelStyle}" Text="Save to collections" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="buttonRevertChanges" ToolTip="Revert changes"
@@ -512,6 +512,20 @@
                                         </GroupBox>
                                     </StackPanel>
                                 </GroupBox>
+                                <GroupBox Header="Collections">
+                                    <StackPanel>
+                                        <TextBox x:Name="CollectionsFolderText" IsReadOnly="True"
+                                                 AutomationProperties.Name="Collections folder"
+                                                 TextWrapping="Wrap" Padding="4,2" MaxHeight="70"
+                                                 VerticalScrollBarVisibility="Auto" />
+                                        <WrapPanel Margin="0,5,0,2">
+                                            <Button Content="Choose folder…" Padding="8,3" Margin="0,0,6,0"
+                                                    Click="ChooseCollectionsFolder_Click" />
+                                            <Button x:Name="OpenCollectionsFolderButton" Content="Open folder"
+                                                    Padding="8,3" Click="OpenLocalFolderButton_Click" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </GroupBox>
                                 <GroupBox Header="File snapshots">
                                     <StackPanel>
                                         <CheckBox x:Name="FileSnapshotsCheckBox"
@@ -529,8 +543,20 @@
                                                    Target="{Binding ElementName=SnapshotsPerFileTextBox}"
                                                    VerticalAlignment="Center" />
                                         </DockPanel>
-                                        <TextBlock Margin="0,4,0,2" FontSize="11" Foreground="DimGray"
-                                                   Text="Previous versions are saved in the filesSnapshot folder next to the application." />
+                                        <TextBlock x:Name="SnapshotsLocationLabel" Margin="0,6,0,3" />
+                                        <TextBox x:Name="SnapshotsFolderText" IsReadOnly="True"
+                                                 AutomationProperties.Name="Snapshots folder"
+                                                 TextWrapping="Wrap" Padding="4,2" MaxHeight="70"
+                                                 VerticalScrollBarVisibility="Auto" />
+                                        <WrapPanel Margin="0,5,0,2">
+                                            <Button Content="Choose folder…" Padding="8,3" Margin="0,0,6,0"
+                                                    Click="ChooseSnapshotsFolder_Click" />
+                                            <Button Content="Open folder" Padding="8,3"
+                                                    Click="OpenSnapshotsFolder_Click" />
+                                        </WrapPanel>
+                                        <Button x:Name="AutomaticSnapshotsButton" Content="Use automatic location"
+                                                Padding="8,3" HorizontalAlignment="Left" Margin="0,3,0,2"
+                                                Click="AutomaticSnapshots_Click" />
                                     </StackPanel>
                                 </GroupBox>
                                 <GroupBox>

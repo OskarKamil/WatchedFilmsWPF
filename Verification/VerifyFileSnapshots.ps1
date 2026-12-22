@@ -26,15 +26,17 @@ $originalDirectory = [Environment]::CurrentDirectory
 $originalBase = [AppContext]::GetData('APP_CONTEXT_BASE_DIRECTORY')
 $root = [IO.Directory]::CreateTempSubdirectory('WatchedFilmsTrackerSnapshots-').FullName
 $appDirectory = Join-Path $root 'program'
-$snapshots = Join-Path $appDirectory 'filesSnapshot'
+$snapshots = Join-Path $root 'Custom = backups'
 $window = $null
 try {
     [void][IO.Directory]::CreateDirectory($appDirectory)
     [Environment]::CurrentDirectory = $root
     [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $appDirectory)
-    [IO.File]::WriteAllLines((Join-Path $root 'settings.conf'),
-        [string[]]@('file_snapshots_enabled = invalid', 'snapshots_per_file = -1'))
+    [IO.File]::WriteAllLines((Join-Path $appDirectory 'settings.conf'),
+        [string[]]@('file_snapshots_enabled = invalid', 'snapshots_per_file = -1', "custom_snapshots_folder = $snapshots"))
     $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
+    Assert-True ($settings::CustomSnapshotsFolder -eq $snapshots -and $settings::CollectionsFolder -eq '' -and
+        $window.FindName('SnapshotsFolderText').Text -eq $snapshots) 'Snapshots work with a custom location and no collections folder.'
     $toggle = $window.FindName('FileSnapshotsCheckBox')
     $limit = $window.FindName('SnapshotsPerFileTextBox')
     Assert-True ($toggle.IsChecked -and $limit.Text -eq '5') 'Invalid configuration falls back to five snapshots per file, enabled.'
@@ -121,19 +123,9 @@ try {
     Assert-True ($textCopies.Count -eq 1 -and [IO.File]::ReadAllText($textCopies[0].FullName) -eq 'Existing Save As destination' -and
         $draft.Filepath -eq $target) 'Overwriting another destination backs up that target and keeps the tab on the chosen path.'
 
-    $localType = $assembly.GetType('WatchedFilmsTracker.Source.BackgroundServices.LocalFilmsFilesService', $true)
-    $localType::CreateMyDataFolderIfNotExist()
-    foreach ($number in 0..19) {
-        $name = if ($number -eq 0) { 'MyFilms.txt' } else { "MyFilms ($number).txt" }
-        [IO.File]::WriteAllText((Join-Path $root "MyData/$name"), 'Occupied')
-    }
-    $local = [Activator]::CreateInstance($localType, @($first))
-    $beforeMove = Get-FileBytes $first.Filepath
-    $source = $first.Filepath
-    $blocked = $false
-    try { $localType.GetMethod('MoveOriginalFile', [Reflection.BindingFlags]'Instance,NonPublic').Invoke($local, $null) }
-    catch { $blocked = $_.Exception.GetBaseException() -is [IO.IOException] }
-    Assert-True ($blocked -and $first.Filepath -eq $source -and (Get-FileBytes $source) -ceq $beforeMove) 'A full local folder cannot cause Move to delete the original.'
+    Assert-True ($settings::CustomSnapshotsFolder -eq $snapshots -and
+        -not [IO.File]::Exists((Join-Path $root 'settings.conf')) -and
+        -not [IO.Directory]::Exists((Join-Path $appDirectory 'filesSnapshot'))) 'Settings stay beside the executable even when launched from elsewhere.'
 }
 finally {
     if ($window) {

@@ -110,6 +110,7 @@ finally {
 
 $originalLocation = (Get-Location).Path
 $originalDirectory = [Environment]::CurrentDirectory
+$originalBase = [AppContext]::GetData('APP_CONTEXT_BASE_DIRECTORY')
 $testRoot = [string](Join-Path ([IO.Path]::GetTempPath()) ('WatchedFilmsTrackerPreview-' + [Guid]::NewGuid().ToString('N')))
 [void][IO.Directory]::CreateDirectory($testRoot)
 $csvPath = [string](Join-Path $testRoot 'My films.csv')
@@ -120,6 +121,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Fixtures\Collections\films-basic.metadata.json') -Destination $jsonPath
     Set-Location -LiteralPath $testRoot
     [Environment]::CurrentDirectory = $testRoot
+    [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $testRoot)
     $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
     $managerType = $assembly.GetType('WatchedFilmsTracker.Source.Managers.OpenedFilesManager', $true)
     $managerType::CreateNewCollectionFile($csvPath)
@@ -140,6 +142,10 @@ try {
     Save-Visual $window.Content 1230 (Join-Path $OutputDirectory 'main-window-preview.png') 760
     $window.FindName('SettingsTab').IsSelected = $true
     Save-Visual $window.Content 1008 (Join-Path $OutputDirectory 'settings-preview.png') 661
+    $folderDialog = [WatchedFilmsTracker.Source.Views.StorageFolderDialog]::new($true)
+    Save-Visual $folderDialog.Content 414 (Join-Path $OutputDirectory 'collections-dialog-preview.png')
+    $window.FindName('SettingsScrollViewer').ScrollToVerticalOffset(124)
+    Save-Visual $window.Content 1600 (Join-Path $OutputDirectory 'storage-settings-preview.png') 760
     $window.FindName('FilePreferencesTab').IsSelected = $true
     Save-Visual $window.Content 844 (Join-Path $OutputDirectory 'file-preferences-preview.png') 510
     $records = $window.CurrentWorkingFile().CollectionOfRecords
@@ -156,6 +162,7 @@ finally {
     }
     Set-Location -LiteralPath $originalLocation
     [Environment]::CurrentDirectory = $originalDirectory
+    [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $originalBase)
     $resolvedRoot = [IO.Path]::GetFullPath($testRoot)
     if (-not $resolvedRoot.StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()), [StringComparison]::OrdinalIgnoreCase)) {
         throw 'Refusing cleanup outside the system temporary directory.'

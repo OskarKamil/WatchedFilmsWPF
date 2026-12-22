@@ -51,6 +51,7 @@ function New-Session($File) {
 }
 
 [WatchedFilmsTracker.Source.Managers.SettingsManager]::LoadDefaultSettings()
+[WatchedFilmsTracker.Source.Managers.SettingsManager]::FileSnapshotsEnabled = $false
 $type = [WatchedFilmsTracker.Source.Models.CommonCollections]::GetCommonCollectionByName('Films')
 $file = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new($type)
 $cells = [Collections.Generic.List[WatchedFilmsTracker.Source.ManagingRecords.Cell]]::new()

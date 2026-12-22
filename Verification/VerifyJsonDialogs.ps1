@@ -45,6 +45,7 @@ function Invoke-DialogChoice([string]$ButtonName, [scriptblock]$Action) {
 
 $originalLocation = (Get-Location).Path
 $originalDirectory = [Environment]::CurrentDirectory
+$originalBase = [AppContext]::GetData('APP_CONTEXT_BASE_DIRECTORY')
 $testRoot = [string](Join-Path ([IO.Path]::GetTempPath()) ('WatchedFilmsTrackerJsonDialogs-' + [Guid]::NewGuid().ToString('N')))
 [void][IO.Directory]::CreateDirectory($testRoot)
 $csvPath = [string](Join-Path $testRoot 'new collection.csv')
@@ -53,6 +54,7 @@ $window = $null
 try {
     Set-Location -LiteralPath $testRoot
     [Environment]::CurrentDirectory = $testRoot
+    [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $testRoot)
     $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
     $window.Opacity = 0
     $window.ShowActivated = $false
@@ -107,6 +109,7 @@ finally {
     }
     Set-Location -LiteralPath $originalLocation
     [Environment]::CurrentDirectory = $originalDirectory
+    [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $originalBase)
     $resolvedRoot = [IO.Path]::GetFullPath($testRoot)
     if (-not $resolvedRoot.StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()), [StringComparison]::OrdinalIgnoreCase)) {
         throw 'Refusing cleanup outside the system temporary directory.'

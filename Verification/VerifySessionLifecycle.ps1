@@ -79,6 +79,7 @@ function Invoke-SaveSequence([string[]]$Choices, [scriptblock]$Action) {
 if (-not [string]::IsNullOrWhiteSpace($StartupDirectory)) {
     Set-Location -LiteralPath $StartupDirectory
     [Environment]::CurrentDirectory = $StartupDirectory
+    [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $StartupDirectory)
     $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
     try {
         Pump-Dispatcher
@@ -104,6 +105,7 @@ if (-not [string]::IsNullOrWhiteSpace($StartupDirectory)) {
 
 $originalLocation = (Get-Location).Path
 $originalDirectory = [Environment]::CurrentDirectory
+$originalBase = [AppContext]::GetData('APP_CONTEXT_BASE_DIRECTORY')
 $testRoot = [string](Join-Path ([IO.Path]::GetTempPath()) ('WatchedFilmsTrackerSession-' + [Guid]::NewGuid().ToString('N')))
 [void][IO.Directory]::CreateDirectory($testRoot)
 $paths = [string[]]@(
@@ -117,6 +119,7 @@ $window = $null
 try {
     Set-Location -LiteralPath $testRoot
     [Environment]::CurrentDirectory = $testRoot
+    [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $testRoot)
     foreach ($path in $paths) { [IO.File]::WriteAllText($path, "Title,Release Year`r`nOriginal,2020`r`n") }
     [IO.File]::WriteAllText($jsonPath, '{"dateSettings":{"format":"yyyy-MM-dd"},"statisticsSettings":{"loadOnOpen":false}}')
 
@@ -153,6 +156,7 @@ try {
     [IO.File]::Delete($configPath)
 
     $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
+    [WatchedFilmsTracker.Source.Managers.SettingsManager]::FileSnapshotsEnabled = $false
     $window.Opacity = 0
     $window.ShowActivated = $false
     $window.ShowInTaskbar = $false
@@ -263,6 +267,7 @@ finally {
     }
     Set-Location -LiteralPath $originalLocation
     [Environment]::CurrentDirectory = $originalDirectory
+    [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $originalBase)
     $resolvedRoot = [IO.Path]::GetFullPath($testRoot)
     if (-not $resolvedRoot.StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()), [StringComparison]::OrdinalIgnoreCase)) {
         throw 'Refusing cleanup outside the system temporary directory.'
