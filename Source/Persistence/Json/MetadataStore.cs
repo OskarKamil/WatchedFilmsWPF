@@ -36,6 +36,7 @@ internal static class MetadataStore
             metadata.StoreInJson = true;
             metadata.CollectionType =
                 string.IsNullOrWhiteSpace(metadata.CollectionType) ? "Other" : metadata.CollectionType;
+            metadata.DateSettings ??= new DateSettings();
             metadata.Statistics ??= new ObservableCollection<StatisticDefinition>();
             metadata.RecentlyDeletedStatistics = new ObservableCollection<DeletedStatistic>(
                 (metadata.RecentlyDeletedStatistics ?? new ObservableCollection<DeletedStatistic>())

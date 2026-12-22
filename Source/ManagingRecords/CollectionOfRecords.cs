@@ -3,13 +3,17 @@ using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using WatchedFilmsTracker.Source.Managers;
 using WatchedFilmsTracker.Source.ManagingDataGrid;
 using WatchedFilmsTracker.Source.Models;
 using WatchedFilmsTracker.Source.Views;
 
 namespace WatchedFilmsTracker.Source.ManagingRecords;
+
+internal sealed record DateFormatChange(
+    string OldFormat,
+    string NewFormat,
+    IReadOnlyList<(Cell Cell, string NewValue)> Dates,
+    int Unmatched);
 
 /// <summary>
 ///     Represents a collection of record models bound to a DataGrid.
@@ -21,13 +25,9 @@ public class CollectionOfRecords
     private readonly CollectionFile _collectionFile;
     private readonly HashSet<RecordModel> _subscribedRecords = new();
 
-    /// <summary>
-    ///     A cached list of DataGridTextColumn instances. Used for operations that need column metadata.
-    /// </summary>
-    public List<DataGridTextColumn> Columns = new();
-
     private int _changeDeferralDepth;
     private bool _hasDeferredChange;
+    private bool _restoringColumns;
 
     public CollectionOfRecords(CollectionFile collectionFile)
     {
@@ -49,6 +49,9 @@ public class CollectionOfRecords
     ///     Internal to allow coordination within the assembly while hiding it from external consumers.
     /// </summary>
     internal DataGridManager DataGridManager { get; }
+
+    // Keep the live column identity through renames, duplicate headers and display reordering.
+    public ColumnInformation? DefaultDateColumn { get; private set; }
 
     /// <summary>
     ///     Raised when a record is added, removed or reordered, when a cell value changes,
@@ -77,7 +80,7 @@ public class CollectionOfRecords
                 : valueIndex < values.Count
                     ? values[valueIndex++]
                     : string.Empty;
-            cells.Add(new Cell(value, column.CellDataType));
+            cells.Add(new Cell(value, column.CellDataType) { DateSettings = _collectionFile.Metadata.DateSettings });
         }
 
         return new RecordModel(cells);
@@ -87,12 +90,11 @@ public class CollectionOfRecords
     {
         RecordModel newRecord = CreateRecord([]);
 
-        if (SettingsManager.DefaultDateIsToday)
+        var metadata = _collectionFile.Metadata;
+        if (metadata.StoreInJson && metadata.DateSettings.DefaultDateIsToday && DefaultDateColumn != null)
         {
-            string formattedString = DateTime.Now.ToString("dd/MM/yyyy");
-            int columnId = DataGridManager.GetIdOfColumnByHeader("Watch date");
-            if (columnId != -1)
-                newRecord.Cells[columnId].Value = formattedString;
+            int index = DataGridManager.ColumnsAndDataTypes.IndexOf(DefaultDateColumn);
+            newRecord.Cells[index].Value = metadata.DateSettings.FormatDate(DateTime.Today);
         }
 
         ObservableCollectionOfRecords.Add(newRecord);
@@ -130,7 +132,6 @@ public class CollectionOfRecords
             newColumn.DisplayIndex = 0;
             // Keep other columns from being dragged ahead of the row numbers.
             DataGridManager.DataGrid.FrozenColumnCount = 1;
-            newColumn.SortMemberPath = "Cells[0].ComparableValue";
 
             RenumberRowsFrom(0);
             return newColumn;
@@ -143,29 +144,12 @@ public class CollectionOfRecords
 
     public void CreateDefaultColumnsForCommonCollectionType()
     {
-        foreach (string columnHeader in _collectionFile.CommonCollectionType.DefaultColumnHeaders)
-            CreateNewColumn(columnHeader);
+        ReplaceContents(_collectionFile.CommonCollectionType!.DefaultColumnHeaders, []);
     }
 
     public DataGridTextColumn CreateNewColumn(string columnHeader)
     {
-        BeginChangeDeferral();
-        try
-        {
-            // todo DataGridManager should have columnsDataTypes, and each time column is inserted in the middle, it will update cells
-            var column = DataGridManager.AddColumn(columnHeader);
-            foreach (var recordModel in ObservableCollectionOfRecords) recordModel.AddNewCell(CellDataType.String);
-
-            int indexOfNewCell = DataGridManager.DataGrid.Columns.Count - 1;
-
-            column.Binding = new Binding($"Cells[{indexOfNewCell}].Value");
-
-            return column;
-        }
-        finally
-        {
-            EndChangeDeferral();
-        }
+        return CreateNewColumnAtIndex(DataGridManager.GetNumberOfColumns(), columnHeader).DataGridTextColumn;
     }
 
     public ColumnInformation CreateNewColumnAtIndex(int index, string columnHeader,
@@ -179,11 +163,9 @@ public class CollectionOfRecords
             {
                 recordModel.InsertNewCellAt(index);
                 recordModel.Cells[index].CellDataType = cellDataType;
+                recordModel.Cells[index].DateSettings = _collectionFile.Metadata.DateSettings;
             }
 
-            column.DataGridTextColumn.Binding = new Binding($"Cells[{index}].Value");
-
-            ShiftBindingAfterInsertion(index);
             return column;
         }
         finally
@@ -209,11 +191,6 @@ public class CollectionOfRecords
             foreach (RecordModel recordModel in ObservableCollectionOfRecords) recordModel.Cells.RemoveAt(columnId);
 
             DataGridManager.RemoveColumnAt(columnId);
-            for (int i = columnId; i < DataGridManager.DataGrid.Columns.Count; i++)
-                // Cast the column to DataGridBoundColumn or DataGridTextColumn
-                if (DataGridManager.DataGrid.Columns[i] is DataGridBoundColumn boundColumn)
-                    // Update the binding to refer to the correct cell index after a column is removed
-                    boundColumn.Binding = new Binding($"Cells[{i}].Value");
         }
         finally
         {
@@ -258,24 +235,136 @@ public class CollectionOfRecords
         foreach (var record in list) AddRecordFromStringList(record, delimiter);
     }
 
-    internal void ReplaceContents(List<DataGridTextColumn> columns, List<List<string>> records)
+    internal void ReplaceContents(IEnumerable<string> headers, IEnumerable<IReadOnlyList<string>> records)
+    {
+        BeginChangeDeferral();
+        _restoringColumns = true;
+        try
+        {
+            ObservableCollectionOfRecords.Clear();
+            DataGridManager.BuildColumnsFromList(headers);
+            CreateColumnWithIds();
+            RestoreColumnSettings();
+            foreach (var row in records)
+                ObservableCollectionOfRecords.Add(CreateRecord(row));
+        }
+        finally
+        {
+            _restoringColumns = false;
+            EndChangeDeferral();
+        }
+    }
+
+    private void RestoreColumnSettings()
+    {
+        DefaultDateColumn = null;
+        var saved = _collectionFile.Metadata.ColumnSettings;
+        var columns = DataGridManager.ColumnsAndDataTypes.Where(column => !column.IsGenerated);
+        if (saved == null)
+        {
+            // Built-in templates and older files have no saved schema. Never guess between candidates.
+            var candidates = columns.Where(column => CommonCollections.IsDefaultDateHeader(column.Header)).ToList();
+            foreach (var column in candidates)
+                column.CellDataType = CellDataType.Date;
+            if (candidates.Count == 1)
+                DefaultDateColumn = candidates[0];
+        }
+        else
+        {
+            // Match by header and occurrence, so an external CSV reorder cannot redirect today's date.
+            var settings = saved.Where(item => item?.Header != null)
+                .GroupBy(item => item.Header)
+                .ToDictionary(group => group.Key, group => new Queue<ColumnSettings>(group));
+            foreach (var column in columns)
+            {
+                if (!settings.TryGetValue(column.Header, out var matches) || !matches.TryDequeue(out var item) ||
+                    !Enum.TryParse(item.DataType, true, out CellDataType type) || !Enum.IsDefined(type))
+                    continue;
+
+                column.CellDataType = type;
+                if (item.IsDefaultDateColumn && type == CellDataType.Date)
+                    DefaultDateColumn ??= column;
+            }
+        }
+
+        CaptureColumnSettings();
+    }
+
+    public void SetDefaultDateColumn(ColumnInformation? column)
+    {
+        if (column == DefaultDateColumn || (column != null &&
+                                            (column.IsGenerated ||
+                                             !DataGridManager.ColumnsAndDataTypes.Contains(column))))
+            return;
+
+        DefaultDateColumn = column;
+        if (column != null && column.CellDataType != CellDataType.Date)
+        {
+            DataGridManager.ChangeColumnDataType(column, CellDataType.Date);
+        }
+        else
+        {
+            CaptureColumnSettings();
+            _collectionFile.NotifyMetadataChanged();
+        }
+    }
+
+    internal DateFormatChange PreviewDateFormatChange(string format)
+    {
+        var current = _collectionFile.Metadata.DateSettings;
+        var target = new DateSettings { Format = format };
+        List<(Cell, string)> dates = [];
+        int unmatched = 0;
+
+        // The grid view may be filtered. Read every live record using the original format.
+        foreach (var record in ObservableCollectionOfRecords)
+        foreach (var cell in record.Cells)
+        {
+            if (cell.CellDataType != CellDataType.Date || string.IsNullOrWhiteSpace(cell.Value))
+                continue;
+
+            if (current.ParseDate(cell.Value) is DateTime date)
+                dates.Add((cell, target.FormatDate(date)));
+            else
+                unmatched++;
+        }
+
+        return new DateFormatChange(current.Format, target.Format, dates, unmatched);
+    }
+
+    internal void ApplyDateFormatChange(DateFormatChange change, bool convertDates)
     {
         BeginChangeDeferral();
         try
         {
-            ObservableCollectionOfRecords.Clear();
-            DataGridManager.DataGrid.Columns.Clear();
-            DataGridManager.ColumnsAndDataTypes.Clear();
+            if (convertDates)
+                foreach (var (cell, newValue) in change.Dates)
+                    cell.Value = newValue;
 
-            Columns = columns;
-            DataGridManager.BuildColumnsFromList(Columns);
-            CreateColumnWithIds();
-            PopulateListWithData(records, "\t");
+            _collectionFile.Metadata.DateSettings.Format = change.NewFormat;
         }
         finally
         {
             EndChangeDeferral();
         }
+
+        DataGridManager.RefreshSort();
+        _collectionFile.NotifyMetadataChanged();
+    }
+
+    private void CaptureColumnSettings()
+    {
+        var columns = DataGridManager.ColumnsAndDataTypes;
+        if (DefaultDateColumn?.CellDataType != CellDataType.Date || !columns.Contains(DefaultDateColumn))
+        {
+            DefaultDateColumn = null;
+            _collectionFile.Metadata.DateSettings.DefaultDateIsToday = false;
+        }
+
+        _collectionFile.Metadata.ColumnSettings = columns.Where(column => !column.IsGenerated)
+            .Select(column =>
+                new ColumnSettings(column.Header, column.CellDataType.ToString(), column == DefaultDateColumn))
+            .ToList();
     }
 
     private void RenumberRowsFrom(int startIndex)
@@ -344,6 +433,12 @@ public class CollectionOfRecords
 
     private void DataGridManager_Changed(object? sender, EventArgs e)
     {
+        if (!_restoringColumns)
+        {
+            CaptureColumnSettings();
+            _collectionFile.NotifyMetadataChanged();
+        }
+
         OnChanged();
     }
 
@@ -368,18 +463,6 @@ public class CollectionOfRecords
             addedRecord.CellValueChanged += Record_CellValueChanged;
             _subscribedRecords.Add(addedRecord);
         }
-    }
-
-    private void ShiftBindingAfterDeletion(int index)
-    {
-        for (int i = 1; i < DataGridManager.DataGrid.Columns.Count - 1; i++)
-            ((DataGridTextColumn)DataGridManager.DataGrid.Columns[i]).Binding = new Binding($"Cells[{i}].Value");
-    }
-
-    private void ShiftBindingAfterInsertion(int index)
-    {
-        for (int i = index + 1; i < DataGridManager.DataGrid.Columns.Count; i++)
-            ((DataGridTextColumn)DataGridManager.DataGrid.Columns[i]).Binding = new Binding($"Cells[{i}].Value");
     }
 
     private void StartEditingRecord(RecordModel recordToEdit)

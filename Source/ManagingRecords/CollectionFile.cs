@@ -24,6 +24,7 @@ namespace WatchedFilmsTracker.Source.ManagingRecords;
 public class CollectionFile
 {
     private readonly CollectionFileStore fileStore = new();
+    private readonly CommonCollectionType? initialCollectionType;
 
     public string Filepath = string.Empty;
 
@@ -37,17 +38,15 @@ public class CollectionFile
 
     public CollectionFile(CommonCollectionType commonCollection)
     {
+        initialCollectionType = commonCollection;
         CommonCollectionType = commonCollection;
         DataGrid = CreateGridInTheUi();
         CollectionOfRecords = new CollectionOfRecords(this);
 
-        CollectionOfRecords.CreateColumnWithIds();
-
-        DataGrid.ItemsSource = GetObservableCollectionOfRecords();
-        CollectionOfRecords.CreateDefaultColumnsForCommonCollectionType();
-        AfterFileHasBeenLoaded();
-
         Metadata.StoreInJson = SettingsManager.JsonForNewFiles == NewFileJsonPreference.Yes;
+        CollectionOfRecords.CreateDefaultColumnsForCommonCollectionType();
+        DataGrid.ItemsSource = GetObservableCollectionOfRecords();
+        AfterFileHasBeenLoaded();
     }
 
     public CollectionFile(string filepath)
@@ -245,9 +244,7 @@ public class CollectionFile
             (CollectionDataSnapshot Data, Metadata Metadata) document = fileStore.Load(Filepath);
             Metadata = document.Metadata;
             ApplyMetadataCollectionType();
-            CollectionOfRecords.ReplaceContents(
-                document.Data.Columns.Select(header => new DataGridTextColumn { Header = header }).ToList(),
-                document.Data.Rows.Select(row => row.ToList()).ToList());
+            CollectionOfRecords.ReplaceContents(document.Data.Columns, document.Data.Rows);
         }
         finally
         {
@@ -319,19 +316,16 @@ public class CollectionFile
 
         if (string.IsNullOrEmpty(Filepath))
         {
-            List<DataGridTextColumn> defaultColumns = CommonCollectionType!.DefaultColumnHeaders
-                .Select(header => new DataGridTextColumn { Header = header })
-                .ToList();
-
             isLoading = true;
             try
             {
+                CommonCollectionType = initialCollectionType ?? CommonCollectionType;
                 Metadata = new Metadata
                 {
-                    CollectionType = CommonCollectionType.Name,
+                    CollectionType = CommonCollectionType!.Name,
                     StoreInJson = Metadata.StoreInJson
                 };
-                CollectionOfRecords.ReplaceContents(defaultColumns, new List<List<string>>());
+                CollectionOfRecords.CreateDefaultColumnsForCommonCollectionType();
             }
             finally
             {

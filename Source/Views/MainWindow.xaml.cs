@@ -44,6 +44,11 @@ public partial class MainWindow : Window
 
         NewFileActionPrepareContextMenu();
         DelimiterComboBox.ItemsSource = DelimiterOptions.All;
+        DateFormatComboBox.ItemsSource = DateSettings.Formats.Select(format => new
+        {
+            Format = format,
+            Example = $"{format}   ({DateSettings.Example(format)})"
+        }).ToList();
 
         //SETTINGS
         SettingsManager.LoadDefaultSettings();
@@ -75,6 +80,8 @@ public partial class MainWindow : Window
 
         RestorePreviousSession();
         UpdateCurrentCollectionUi();
+        if (SettingsManager.SelectedSidebarTab == SidebarTab.FilePreferences && FilePreferencesTab.IsEnabled)
+            FilePreferencesTab.IsSelected = true;
     }
 
     public event EventHandler FileOpened;
@@ -177,8 +184,8 @@ public partial class MainWindow : Window
 
     private void ApplyChangesClick(object sender, RoutedEventArgs e)
     {
-        if (GetCurrentlyOpenedTabWorkingTextFile() == null) return;
-        var manager = GetCurrentlyOpenedTabWorkingTextFile().GetDataGridManager();
+        if (GetCurrentlyOpenedTabWorkingTextFile() is not { Metadata.StoreInJson: true } collection) return;
+        var manager = collection.GetDataGridManager();
         foreach (var column in manager.ColumnsAndDataTypes)
             manager.ChangeColumnDataType(column, column.SelectedCellDataType);
     }
@@ -188,7 +195,6 @@ public partial class MainWindow : Window
         autosaveBox.IsChecked = SettingsManager.AutoSave;
         FileSnapshotsCheckBox.IsChecked = SettingsManager.FileSnapshotsEnabled;
         SnapshotsPerFileTextBox.Text = SettingsManager.SnapshotsPerFile.ToString(CultureInfo.InvariantCulture);
-        defaultDateBox.IsChecked = SettingsManager.DefaultDateIsToday;
         checkboxCheckForUpdatesStartup.IsChecked = SettingsManager.CheckUpdateOnStartup;
         checkboxScrollLastPosition.IsChecked = SettingsManager.ScrollLastPosition;
         checkboxReopenLastFiles.IsChecked = SettingsManager.RestorePreviousSession;
@@ -199,7 +205,10 @@ public partial class MainWindow : Window
         Top = SettingsManager.WindowTop;
         Width = SettingsManager.WindowWidth;
         Height = SettingsManager.WindowHeight;
-        SidebarTabs.SelectedValue = SettingsManager.SelectedSidebarTab;
+        SidebarTabs.SelectedValue = SettingsManager.SelectedSidebarTab == SidebarTab.FilePreferences &&
+                                    !FilePreferencesTab.IsEnabled
+            ? SidebarTab.FileInformation
+            : SettingsManager.SelectedSidebarTab;
         CollectionStatisticsExpander.IsExpanded = SettingsManager.CollectionStatisticsExpanded;
         _isApplyingSettings = false;
     }
@@ -214,7 +223,7 @@ public partial class MainWindow : Window
     private void CollectionTypeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isUpdatingFileInformation || CollectionTypeComboBox.SelectedItem is not CommonCollectionType type ||
-            GetCurrentlyOpenedTabWorkingTextFile() is not CollectionFile collectionFile ||
+            GetCurrentlyOpenedTabWorkingTextFile() is not { Metadata.StoreInJson: true } collectionFile ||
             collectionFile.CommonCollectionType == type)
             return;
 
@@ -333,9 +342,51 @@ public partial class MainWindow : Window
 
     private void CheckBoxDefaultDate(object sender, RoutedEventArgs e)
     {
-        CheckBox checkBox = (CheckBox)sender;
-        SettingsManager.DefaultDateIsToday = (bool)checkBox.IsChecked;
-        checkBox.IsChecked = SettingsManager.DefaultDateIsToday;
+        if (GetCurrentlyOpenedTabWorkingTextFile() is not
+            { Metadata.StoreInJson: true, CollectionOfRecords.DefaultDateColumn: not null } file)
+            return;
+
+        file.Metadata.DateSettings.DefaultDateIsToday = defaultDateBox.IsChecked == true;
+        file.NotifyMetadataChanged();
+    }
+
+    private void DateFormatComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isUpdatingFileInformation || DateFormatComboBox.SelectedValue is not string format ||
+            GetCurrentlyOpenedTabWorkingTextFile() is not { Metadata.StoreInJson: true } file ||
+            file.Metadata.DateSettings.Format == format)
+            return;
+
+        if (!file.DataGrid.CommitEdit(DataGridEditingUnit.Cell, true) ||
+            !file.DataGrid.CommitEdit(DataGridEditingUnit.Row, true))
+        {
+            UpdateFileInformation();
+            return;
+        }
+
+        var change = file.CollectionOfRecords.PreviewDateFormatChange(format);
+        bool convertDates = false;
+        if (change.Dates.Count > 0 || change.Unmatched > 0)
+        {
+            DateFormatComboBox.IsDropDownOpen = false;
+            var dialog = new DateFormatDialog(change) { Owner = this };
+            if (dialog.ShowDialog() != true)
+            {
+                UpdateFileInformation();
+                return;
+            }
+
+            convertDates = dialog.ConvertDates;
+        }
+
+        file.CollectionOfRecords.ApplyDateFormatChange(change, convertDates);
+    }
+
+    private void DateColumnComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isUpdatingFileInformation && DateColumnComboBox.SelectedItem is DateColumnChoice choice &&
+            GetCurrentlyOpenedTabWorkingTextFile() is { Metadata.StoreInJson: true } file)
+            file.CollectionOfRecords.SetDefaultDateColumn(choice.Column);
     }
 
     private void CheckBoxLastFilmPosition(object sender, RoutedEventArgs e)
@@ -434,6 +485,8 @@ public partial class MainWindow : Window
         }
 
         _isCheckingForExit = true;
+        // A close prompt can temporarily select a CSV-only file and disable File Preferences.
+        var sidebarBeforeClose = (SidebarTab)SidebarTabs.SelectedValue;
         CollectionFile? selectedBeforeClose = GetCurrentlyOpenedTabWorkingTextFile();
         CollectionFile[] files = OpenedFilesManager.OpenedFiles.ToArray();
         try
@@ -470,7 +523,7 @@ public partial class MainWindow : Window
             SettingsManager.WindowTop = Top;
             SettingsManager.WindowWidth = Width;
             SettingsManager.WindowHeight = Height;
-            SettingsManager.SelectedSidebarTab = (SidebarTab)SidebarTabs.SelectedValue;
+            SettingsManager.SelectedSidebarTab = sidebarBeforeClose;
             SettingsManager.CollectionStatisticsExpanded = CollectionStatisticsExpander.IsExpanded;
             SettingsManager.SaveToConfFile();
         }
@@ -766,7 +819,14 @@ public partial class MainWindow : Window
             TextBoxFilePath.Text = collectionFile?.Filepath ?? string.Empty;
             DelimiterComboBox.SelectedValue = collectionFile?.Delimiter;
 
-            CommonCollectionType? type = collectionFile?.CommonCollectionType;
+            bool hasPreferences = collectionFile?.Metadata.StoreInJson == true;
+            if (!hasPreferences && FilePreferencesTab.IsSelected)
+                FileInformationTab.IsSelected = true;
+            FilePreferencesTab.IsEnabled = hasPreferences;
+            FilePreferencesTab.ToolTip = hasPreferences ? null : "Tick “Use JSON companion file” in File information.";
+            UpdateDatePreferences(hasPreferences ? collectionFile : null);
+
+            CommonCollectionType? type = hasPreferences ? collectionFile!.CommonCollectionType : null;
             var types = CommonCollections.GetAllCollectionsAlphabetically();
             // Keep a custom type from this file selectable without adding it to other collections.
             CollectionTypeComboBox.ItemsSource = type != null && !types.Contains(type) ? types.Append(type) : types;
@@ -776,6 +836,31 @@ public partial class MainWindow : Window
         {
             _isUpdatingFileInformation = false;
         }
+    }
+
+    private void UpdateDatePreferences(CollectionFile? file)
+    {
+        var target = file?.CollectionOfRecords.DefaultDateColumn;
+        defaultDateBox.IsChecked = file?.Metadata.DateSettings.DefaultDateIsToday == true;
+        defaultDateBox.IsEnabled = target != null;
+        defaultDateBox.ToolTip = target == null ? "Choose an autofill column first." : null;
+        DateFormatComboBox.SelectedValue = file?.Metadata.DateSettings.Format;
+
+        var columns = file?.GetDataGridManager().ColumnsAndDataTypes.Where(column => !column.IsGenerated).ToList() ??
+                      [];
+        var headers = columns.ToLookup(column => column.Header);
+        var choices = new List<DateColumnChoice> { new(null, "None") };
+        for (int i = 0; i < columns.Count; i++)
+        {
+            var column = columns[i];
+            string label = string.IsNullOrWhiteSpace(column.Header) ? $"Unnamed column {i + 1}"
+                : headers[column.Header].Count() > 1 ? $"{column.Header} (column {i + 1})" : column.Header;
+            choices.Add(new DateColumnChoice(column, label));
+        }
+
+        if (DateColumnComboBox.ItemsSource is not List<DateColumnChoice> previous || !previous.SequenceEqual(choices))
+            DateColumnComboBox.ItemsSource = choices;
+        DateColumnComboBox.SelectedIndex = choices.FindIndex(choice => choice.Column == target);
     }
 
     private void CollectionFileMetadataChanged(object? sender, EventArgs e)
@@ -913,4 +998,6 @@ public partial class MainWindow : Window
             Height = 600;
         }
     }
+
+    private sealed record DateColumnChoice(ColumnInformation? Column, string Label);
 }

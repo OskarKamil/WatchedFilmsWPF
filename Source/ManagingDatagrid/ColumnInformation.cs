@@ -49,7 +49,8 @@ public class ColumnInformation : INotifyPropertyChanged
         }
     }
 
-    public string DisplayText => $"{DataGridTextColumn.Header} - {CellDataType}";
+    public string Header => DataGridTextColumn.Header?.ToString() ?? string.Empty;
+    public string DisplayText => $"{Header} - {CellDataType}";
 
     public CellDataType SelectedCellDataType
     {
@@ -68,7 +69,7 @@ public class ColumnInformation : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public virtual void OnPropertyChanged([CallerMemberName] string propertyName = null)
+    public virtual void OnPropertyChanged([CallerMemberName] string? propertyName = null)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }

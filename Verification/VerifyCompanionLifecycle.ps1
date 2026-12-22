@@ -1,5 +1,5 @@
 param(
-    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net8.0-windows7.0\WatchedFilmsTracker.dll')
+    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net11.0-windows\win-x64\WatchedFilmsTracker.dll')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,7 +31,7 @@ try {
     [IO.File]::WriteAllText($csvPath, "Title`tRelease Year`r`nOriginal title`t2020`r`n")
     [IO.File]::WriteAllText($unrelatedPath, '{"keep":true}')
     $originalCsv = [Convert]::ToBase64String([IO.File]::ReadAllBytes($csvPath))
-    $file = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new($csvPath)
+    $file = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new($csvPath)
     $file.SetCompanionStorage($true)
     Assert-True ([IO.File]::Exists($jsonPath) -and $file.Metadata.StoreInJson) 'Enabling JSON creates the companion immediately.'
     Assert-True ($file.CompanionFilePath -eq $jsonPath -and $file.CompanionFileExists) 'The collection exposes the exact companion path and existence.'
@@ -74,7 +74,7 @@ try {
     }
     finally { Remove-Item -LiteralPath $jsonPath }
 
-    $newFile = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new(
+    $newFile = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new(
         [WatchedFilmsTracker.Source.Models.CommonCollections]::GetCommonCollectionByName('Films'))
     $newFile.SetCompanionStorage($true)
     Assert-True ($newFile.Metadata.StoreInJson -and $newFile.HasUnsavedChanges) 'An unsaved collection remembers enabling JSON and becomes saveable.'
@@ -83,7 +83,7 @@ try {
     Assert-True ([IO.File]::Exists($deferredCsvPath) -and [IO.File]::Exists($deferredJsonPath)) 'First save creates the remembered JSON companion beside the chosen CSV.'
     Assert-True ($newFile.CompanionFilePath -eq $deferredJsonPath -and -not $newFile.HasUnsavedChanges) 'First save updates the companion path and clears dirty state.'
 
-    $csvOnly = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new(
+    $csvOnly = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new(
         [WatchedFilmsTracker.Source.Models.CommonCollections]::GetCommonCollectionByName('Films'))
     $csvOnly.SetCompanionStorage($true)
     $csvOnly.SetCompanionStorage($false)
@@ -91,15 +91,15 @@ try {
     Assert-True ([IO.File]::Exists($csvOnlyPath) -and -not [IO.File]::Exists($csvOnlyJsonPath)) 'Turning pending JSON off before first save creates only the CSV.'
 
     [WatchedFilmsTracker.Source.Managers.SettingsManager]::JsonForNewFiles = 'Yes'
-    $alwaysJson = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new(
+    $alwaysJson = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new(
         [WatchedFilmsTracker.Source.Models.CommonCollections]::GetCommonCollectionByName('Films'))
     Assert-True ($alwaysJson.Metadata.StoreInJson -and $alwaysJson.CompanionFilePath -eq '') 'The Yes preference enables deferred JSON for new collections.'
     [WatchedFilmsTracker.Source.Managers.SettingsManager]::JsonForNewFiles = 'No'
-    $neverJson = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new(
+    $neverJson = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new(
         [WatchedFilmsTracker.Source.Models.CommonCollections]::GetCommonCollectionByName('Films'))
     Assert-True (-not $neverJson.Metadata.StoreInJson) 'The No preference leaves new collections as CSV only.'
     [WatchedFilmsTracker.Source.Managers.SettingsManager]::JsonForNewFiles = 'AskEachTime'
-    $askJson = [WatchedFilmsTracker.Source.ManagingFilmsFile.CollectionFile]::new(
+    $askJson = [WatchedFilmsTracker.Source.ManagingRecords.CollectionFile]::new(
         [WatchedFilmsTracker.Source.Models.CommonCollections]::GetCommonCollectionByName('Films'))
     Assert-True (-not $askJson.Metadata.StoreInJson) 'Ask each time waits for the new-collection action to supply the user choice.'
 }

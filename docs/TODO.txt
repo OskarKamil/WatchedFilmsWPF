@@ -1,8 +1,4 @@
 Immediate (This update):
-- Default date is today tick in settings.
-    - Move it to per csv file settings.
-    - Drop down menu with list of columns to which it should apply to.
-    - Chosen date format like DDMMYYYY etc.
 - Clean up files after update from 0.14.0 to 0.15.0
     - Inspect files for older version 0.14.0
         - Inspect folder myData, filesSnapshot
@@ -17,9 +13,10 @@ Immediate (This update):
 	        - Shall we create a method called something along the lines 0.14 to 0.15?
 - Previously right-click on a record would show a context menu that would lead to Google Search, and it would take the film title and release year. Now I've made it more generic so need to think how to re-implement it.
 - Release Year column when new file is created from a default examples, its column type is String instead of Date.
+- Drop down lists when clicked and unclicked and then scrolled (mouse hovered too?) will change their values (this should not happen because they are in scrollable panels and accidentally values can be changed)
 
 Upcoming (Next update):
-- Allow creating and renaming custom collection types in File information.
+- Allow creating and renaming custom collection types in File Preferences.
     - Add last option `Custom` that will be separated by horizontal line from other collection types. It will have + symbol. And when pressed, dialogue window will show up to enter the name.
     - If current collection type is custom, it will open a window and rename the current collection.
 - Implement easier program update. It checks the GitHub for new version.
@@ -43,9 +40,9 @@ Upcoming (Next update):
 - Let users choose a rating system, such as a maximum of 4, 5 or 10 stars.
 - Add an editable collection description to the JSON companion.
 	- Display it under File information in the sidebar.
-- Check if Add Today's date is still working. Probably not.
-    - This should be a file setting, not global setting. This setting should have a dropdown menu, or a text box to select which column is the data and what date format it accepts.
 - Make list of common collections customisable. User may want to create `musicals`, `concerts` etc.
+- Notification centre.
+    - When some cells with dates do not follow the date format - should be highlighted and listed.
 
 Future plans:
 - Let the mouse wheel change the year, date or rating in the selected cell.

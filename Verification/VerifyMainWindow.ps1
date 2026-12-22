@@ -68,6 +68,30 @@ function Invoke-ComboBoxItemClick([Windows.Controls.ComboBoxItem]$Item) {
     Pump-Dispatcher
 }
 
+function Set-TestDateFormat([string]$Format, [string]$Choice) {
+    $state = @{}
+    $timer = [Windows.Threading.DispatcherTimer]::new()
+    $timer.Interval = [TimeSpan]::FromMilliseconds(20)
+    $timer.Add_Tick({
+        $dialog = $window.OwnedWindows | Where-Object { $_ -is [WatchedFilmsTracker.Source.Views.DateFormatDialog] } | Select-Object -First 1
+        if ($null -eq $dialog) { return }
+        $timer.Stop()
+        $dialog.Opacity = 0
+        $state.Question = $dialog.FindName('QuestionText').Text
+        $state.Unmatched = $dialog.FindName('UnmatchedText').Text
+        $state.Before = $dialog.FindName('OldExampleText').Text
+        $state.After = $dialog.FindName('NewExampleText').Text
+        if ($Choice -eq 'Close') { $dialog.Close() }
+        else { $dialog.FindName($Choice).RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)) }
+    }.GetNewClosure())
+    $timer.Start()
+    try { $dateFormat.SelectedValue = $Format }
+    finally { $timer.Stop() }
+    Pump-Dispatcher
+    Assert-True ($state.Count -gt 0) "Changing to $Format asks about existing dates."
+    return $state
+}
+
 function Invoke-TestMouseWheel([Windows.UIElement]$Target, [int]$Delta) {
     $wheel = [Windows.Input.MouseWheelEventArgs]::new([Windows.Input.Mouse]::PrimaryDevice, [Environment]::TickCount, $Delta)
     $wheel.RoutedEvent = [Windows.UIElement]::PreviewMouseWheelEvent
@@ -136,10 +160,10 @@ try {
     $sidebarTabs = $window.FindName('SidebarTabs')
     $information = $window.FindName('FileInformationTab')
     $settings = $window.FindName('SettingsTab')
-    $structure = $window.FindName('TableStructureTab')
+    $preferences = $window.FindName('FilePreferencesTab')
     $statistics = $window.FindName('CollectionStatisticsExpander')
     Assert-True ($sidebarTabs -is [Windows.Controls.TabControl] -and
-        ($sidebarTabs.Items.Header -join '|') -ceq 'File information|Settings|Table structure' -and
+        ($sidebarTabs.Items.Header -join '|') -ceq 'File information|File Preferences|Program Settings' -and
         $information.IsSelected -and $statistics.IsExpanded) 'The three sidebar tabs open on File information with statistics expanded below.'
     $filePanels = @{
         NewFilePanel = @('ButtonNewFile')
@@ -231,6 +255,7 @@ try {
     Assert-True ($searchPanel.Bottom -le $footer.Top) 'Search stays above the footer at the minimum window size.'
     $statsBounds = Get-ControlBounds 'CollectionStatisticsExpander'
     foreach ($tab in $sidebarTabs.Items) {
+        if (-not $tab.IsEnabled) { continue }
         $tab.IsSelected = $true
         Pump-Dispatcher
         Assert-True ($tab.Content.IsVisible -and $tab.Content.ViewportHeight -gt 0 -and
@@ -320,7 +345,7 @@ try {
     }
     Assert-True $true 'No-file row and column action handlers safely ignore an invocation.'
     Assert-True (-not $window.FindName('FileInformationBody').IsEnabled) 'No-file startup disables collection information controls.'
-    Assert-True (-not $window.FindName('TableStructureBody').IsEnabled) 'No-file startup disables table structure controls.'
+    Assert-True (-not $preferences.IsEnabled -and $null -eq $window.FindName('TableStructureTab')) 'No-file startup disables File Preferences and there is no separate structure tab.'
     $configuration = $assembly.GetCustomAttributes([Reflection.AssemblyConfigurationAttribute], $false)[0].Configuration
     $expectedVisibility = if ($configuration -eq 'Debug') { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
     Assert-True ($window.FindName('DebugButtonsPanel').Visibility -eq $expectedVisibility) "Table structure debug buttons are $expectedVisibility in $configuration builds."
@@ -375,8 +400,7 @@ try {
     Assert-True ($window.FindName('buttonAddRecord').IsEnabled -and $window.FindName('buttonAddColumn').IsEnabled) 'An open empty collection enables adding rows and columns.'
     Assert-SelectionActions $false 'Selection actions remain disabled until cells are selected.'
     $collectionType = $window.FindName('CollectionTypeComboBox')
-    Assert-True ($collectionType -is [Windows.Controls.ComboBox] -and $collectionType.SelectedItem -eq $films -and
-        $collectionType.Text -eq 'Films') 'The collection type dropdown displays the active type.'
+    Assert-True (-not $preferences.IsEnabled -and $null -eq $collectionType.SelectedItem) 'CSV-only collections have no active File Preferences.'
     $templateNames = $window.FindName('ButtonNewFile').ContextMenu.Items.Header
     Assert-True ($templateNames -ccontains 'TV series' -and $templateNames -notcontains 'Series') 'The New file menu lists TV series under its display name.'
 
@@ -395,10 +419,60 @@ try {
     [void]$newFile.RevertChanges()
     Pump-Dispatcher
 
-    $structure.IsSelected = $true
+    $preferences.IsSelected = $true
     $panel = $window.FindName('CollectionStatisticsPanel')
     $panel.FindName('StatisticsEditorExpander').IsExpanded = $true
     Update-TestLayout
+    Assert-True ($preferences.IsEnabled -and $preferences.Content.IsAncestorOf($collectionType) -and
+        $collectionType.SelectedItem -eq $films -and $collectionType.Text -eq 'Films') 'File Preferences shows the active collection type when JSON is enabled.'
+    $dateColumn = $window.FindName('DateColumnComboBox')
+    $dateFormat = $window.FindName('DateFormatComboBox')
+    $today = $window.FindName('defaultDateBox')
+    Assert-True ($preferences.Content.IsAncestorOf($today) -and $today.IsChecked -and
+        $dateColumn.Text -eq 'Finish Date' -and $dateColumn.Items.Label -notcontains '#' -and
+        $dateFormat.SelectedValue -ceq 'dd/MM/yyyy' -and $dateFormat.Text.Contains('23/04/2026')) 'The template selects Finish Date and shows a format example without offering generated row numbers.'
+    $today.IsChecked = $false
+    $today.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.CheckBox]::ClickEvent))
+    $dateColumn.SelectedIndex = 2
+    $records = $newFile.CollectionOfRecords
+    $records.AddRecordFromText("A`t02/03/2025`t02/03/2025`t`t`t29/02/2024", "`t")
+    $records.AddRecordFromText("B`t03/02/2025`t`t`t`t31/02/2025", "`t")
+    $grid = $newFile.DataGrid
+    $grid.Items.SortDescriptions.Add([ComponentModel.SortDescription]::new($grid.Columns[2].SortMemberPath, 'Ascending'))
+    Assert-True ($grid.Items[0].Cells[1].Value -eq 'B' -and $grid.Items[0].Cells[2].CellDataType -eq 'Date' -and
+        $dateFormat.IsEnabled -and $newFile.HasUnsavedChanges) 'Selecting a column sets its type to Date and enables chronological sorting with autofill off.'
+    $rows = $newFile.GetObservableCollectionOfRecords()
+    $preview = Set-TestDateFormat 'MM/dd/yyyy' 'Close'
+    Assert-True ($preview.Question.Contains('3 existing dates') -and $preview.Unmatched.Contains('1 value') -and
+        $preview.Before -eq '23/04/2026' -and $preview.After -eq '04/23/2026') 'The prompt previews both formats, convertible dates and unmatched values.'
+    Assert-True ($dateFormat.SelectedValue -ceq 'dd/MM/yyyy' -and $newFile.Metadata.DateSettings.Format -ceq 'dd/MM/yyyy' -and
+        $rows[0].Cells[2].Value -eq '02/03/2025' -and $grid.Items[0].Cells[1].Value -eq 'B') 'Closing the prompt restores the selection and leaves dates and sorting unchanged.'
+    $search.Text = '29/02/2024'
+    Assert-True ($grid.Items.Count -eq 1) 'The search hides one record before conversion.'
+    $changes = @{ Count = 0 }
+    $countChanges = [EventHandler]{ $changes.Count++ }
+    $newFile.add_ContentChanged($countChanges)
+    $null = Set-TestDateFormat 'MM/dd/yyyy' 'ConvertButton'
+    $newFile.remove_ContentChanged($countChanges)
+    Assert-True ($changes.Count -eq 1 -and $grid.Items.Count -eq 0 -and
+        $rows[0].Cells[2].Value -eq '03/02/2025' -and $rows[1].Cells[2].Value -eq '02/03/2025' -and
+        $rows[0].Cells[6].Value -eq '02/29/2024') 'One change converts all Date columns, including hidden rows, and refreshes the filter.'
+    Assert-True ($rows[1].Cells[6].Value -eq '31/02/2025' -and $rows[0].Cells[3].Value -eq '02/03/2025') 'Invalid dates and date-like text in String columns stay untouched.'
+    $search.Text = ''
+    Assert-True ($grid.Items[0].Cells[1].Value -eq 'B' -and
+        $rows[0].Cells[2].ComparableValue -eq [DateTime]::new(2025,3,2)) 'Conversion preserves calendar dates and chronological order when swapping month and day.'
+    $null = Set-TestDateFormat 'dd/MM/yyyy' 'FormatOnlyButton'
+    Assert-True ($grid.Items[0].Cells[1].Value -eq 'A' -and $grid.Items[0].Cells[2].Value -eq '03/02/2025' -and
+        -not $newFile.Metadata.DateSettings.DefaultDateIsToday) 'Changing only the format refreshes a live sort without rewriting values or enabling autofill.'
+    $newFile.GetDataGridManager().RenameColumnAt(2, 'Finished')
+    Assert-True ($dateColumn.Text -eq 'Finished') 'Renaming the chosen column updates the dropdown.'
+    $records.DeleteColumnAt(2)
+    Assert-True ($dateColumn.SelectedIndex -eq 0 -and -not $today.IsEnabled -and
+        $dateColumn.Items.Label -notcontains 'Finished') 'Deleting the chosen column clears the target and disables autofill.'
+    [void]$newFile.RevertChanges()
+    Update-TestLayout
+    Assert-True ($today.IsChecked -and $dateColumn.Text -eq 'Finish Date' -and $dateFormat.SelectedValue -ceq 'dd/MM/yyyy' -and
+        -not $newFile.HasUnsavedChanges) 'Reverting a new collection restores template preferences without dirtying it.'
     $applyChanges = $window.FindName('ApplyChangesButton')
     Assert-True ($applyChanges.ActualHeight -gt 0 -and $applyChanges.IsEnabled) "Apply changes is visible and enabled with an open collection in $configuration builds."
     $columnItems = $window.FindName('ItemsColumnsDataTypes')
@@ -442,6 +516,8 @@ try {
         $information.Content.VerticalOffset -eq 0 -and $window.CurrentWorkingFile() -eq $newFile) 'Switching sidebar tabs preserves the statistics scroll position and active collection.'
 
     # Lay out the popup offscreen so clicks reach the actual WPF item containers.
+    $preferences.IsSelected = $true
+    Update-TestLayout
     $popup = $collectionType.Template.FindName('PART_Popup', $collectionType).Child
     $popup.Measure([Windows.Size]::new($collectionType.ActualWidth, 400))
     $popup.Arrange([Windows.Rect]::new(0, 0, $collectionType.ActualWidth, 400))
@@ -460,6 +536,7 @@ try {
         [WatchedFilmsTracker.Source.Models.CommonCollections]::Resolve('Series'))
     Invoke-ComboBoxItemClick $seriesItem
     Assert-True ($collectionType.Text -ceq 'TV series' -and $newFile.Metadata.CollectionType -ceq 'Series') 'TV series keeps the existing collection identifier in metadata.'
+    $information.IsSelected = $true
     $delimiter.SelectedValue = ';'
     Assert-True ($newFile.Delimiter -eq ';' -and $delimiter.Text -eq 'Semicolon (;)') 'The semicolon option updates the active collection.'
     $pathBoxes = @($window.FindName('TextBoxFilePath'), $jsonPathBox)
@@ -480,9 +557,7 @@ try {
             Assert-True ($box.Parent.ActualWidth - $box.ActualWidth -lt 20) 'Path textboxes fill their bordered container.'
         }
     }
-    Assert-True ([object]::ReferenceEquals($delimiter.Parent, $collectionType.Parent) -and
-        [Windows.Controls.Grid]::GetRow($delimiter) -eq [Windows.Controls.Grid]::GetRow($collectionType)) 'Delimiter and collection type share one row.'
-    Invoke-ComboBoxItemClick $filmsItem
+    Assert-True ($information.Content.IsAncestorOf($delimiter) -and $information.Content.IsAncestorOf($jsonCheckBox)) 'File information retains the delimiter and JSON switch.'
     [void]$newFile.RevertChanges()
     $jsonPathBox.GetBindingExpression([Windows.Controls.TextBox]::TextProperty).UpdateTarget()
     Invoke-WindowHandler 'UpdateFileInformation' @()
@@ -493,6 +568,8 @@ try {
     $tabControl.SelectedItem = $tabs[$tabs.Count - 1]
     Pump-Dispatcher
     Assert-True ($collectionType.Text -eq 'Podcasts' -and $collectionType.SelectedItem.Name -eq 'Podcasts') 'Unknown collection types are selected by their stored name.'
+    Assert-True ($dateColumn.Items.Label -contains '#' -and $dateColumn.SelectedIndex -eq 0 -and
+        -not $today.IsChecked) 'A custom collection can target a real CSV field named # and starts without an inferred target.'
     Assert-True ($jsonPathBox.Text -eq $jsonPath) 'File information shows the exact copyable companion path.'
     Assert-True ($jsonPathBox.Parent -is [Windows.Controls.GroupBox] -and $jsonPathBox.BorderThickness.Left -gt 0) 'The JSON path uses the same bordered read-only textbox style as the file path.'
     $currentFile = $window.CurrentWorkingFile()
@@ -507,7 +584,8 @@ try {
 
     $tabControl.SelectedItem = $tabs[0]
     Pump-Dispatcher
-    Assert-True ($collectionType.SelectedItem -eq $films -and $collectionType.Items.Name -notcontains 'Podcasts') 'Switching tabs restores the type without the custom option from the other file.'
+    Assert-True ($collectionType.SelectedItem -eq $films -and $collectionType.Items.Name -notcontains 'Podcasts' -and
+        $today.IsChecked -and $dateColumn.Text -eq 'Finish Date') 'Switching tabs restores the type and date settings of the selected file.'
     Assert-SelectionActions $true 'Switching to a selected row number enables row deletion and protects the column.' $false
     Assert-True ($save.IsEnabled -and $revert.IsEnabled) 'Switching to the dirty collection enables Save and Revert.'
     $newFile.DataGrid.SelectedCells.Clear()
@@ -580,7 +658,9 @@ try {
     Pump-Dispatcher
     Assert-True ($tabs.Count -eq 1 -and -not $saveAll.IsEnabled -and $saveAllIcon.Opacity -eq 0.5) 'Discarding the only dirty collection disables Save All and dims its icon.'
 
+    $preferences.IsSelected = $true
     $currentFile.SetCompanionStorage($false, $true)
+    Assert-True (-not $preferences.IsEnabled -and $information.IsSelected) 'Losing JSON while viewing File Preferences returns to File information.'
     $csvBefore = [Convert]::ToBase64String([IO.File]::ReadAllBytes($csvPath))
     $jsonCheckBox.SetCurrentValue([Windows.Controls.CheckBox]::IsCheckedProperty, $true)
     Invoke-WindowHandler 'UseJsonCompanionCheckBox_Click' @($jsonCheckBox, [Windows.RoutedEventArgs]::new())
@@ -599,7 +679,8 @@ try {
     Invoke-WindowHandler 'JsonForNewFilesPreference_Click' @($yesRadio, [Windows.RoutedEventArgs]::new())
     Assert-True ([WatchedFilmsTracker.Source.Managers.SettingsManager]::JsonForNewFiles.ToString() -eq 'Yes') 'The Yes radio updates the new-file JSON preference.'
 
-    $structure.IsSelected = $true
+    $currentFile.SetCompanionStorage($true)
+    $preferences.IsSelected = $true
     $statistics.IsExpanded = $false
     Pump-Dispatcher
     # All collections are clean, so this exercises close-time settings persistence without dialogs.
@@ -613,7 +694,8 @@ try {
     $information.IsSelected = $true
     $statistics.IsExpanded = $true
     Invoke-WindowHandler 'ApplyUserSettingsToTheProgram' @()
-    Assert-True ($structure.IsSelected -and -not $statistics.IsExpanded) 'Reloaded settings restore the selected sidebar tab and collapsed statistics.'
+    Assert-True ($preferences.IsSelected -and -not $statistics.IsExpanded) 'Reloaded settings restore File Preferences and collapsed statistics.'
+    Assert-True (-not [IO.File]::ReadAllText($configPath).Contains('default_date_is_today')) 'Program settings no longer store a global date preference.'
 }
 finally {
     if ($window -ne $null) {

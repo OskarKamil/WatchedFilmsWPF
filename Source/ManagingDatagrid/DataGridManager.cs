@@ -11,7 +11,7 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
     : INotifyPropertyChanged
 {
     public IEnumerable<CellDataType> AllDataTypes => Enum.GetValues<CellDataType>();
-    public ObservableCollection<ColumnInformation> ColumnsAndDataTypes { get; } = new(); //here?
+    public ObservableCollection<ColumnInformation> ColumnsAndDataTypes { get; } = new();
     public DataGrid DataGrid { get; set; } = dataGrid;
     private ObservableCollection<RecordModel> Records { get; } = records;
 
@@ -52,11 +52,7 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
     /// <returns>The created <see cref="DataGridTextColumn" /> instance.</returns>
     public DataGridTextColumn AddColumn(string? header)
     {
-        DataGridTextColumn newColumn = new DataGridTextColumn { Header = header };
-        DataGrid.Columns.Add(newColumn);
-        ColumnsAndDataTypes.Add(new ColumnInformation(newColumn, CellDataType.String, this));
-        OnChanged();
-        return newColumn;
+        return AddColumnAtIndex(DataGrid.Columns.Count, header ?? string.Empty).DataGridTextColumn;
     }
 
     /// <summary>
@@ -76,24 +72,52 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
             IsReadOnly = isGenerated,
             CanUserReorder = !isGenerated
         };
+        if (index < DataGrid.Columns.Count)
+            ClearSort();
         DataGrid.Columns.Insert(index, newColumn);
         var newColumnInformation = new ColumnInformation(newColumn, cellDataType, this) { IsGenerated = isGenerated };
         ColumnsAndDataTypes.Insert(index, newColumnInformation);
+        BindColumnsFrom(index);
         OnChanged();
         return newColumnInformation;
     }
 
-    public void BuildColumnsFromList(List<DataGridTextColumn> columns)
+    internal void BuildColumnsFromList(IEnumerable<string> headers)
     {
-        // Ensure the DataGrid has no pre-existing columns
+        ClearSort();
         DataGrid.Columns.Clear();
         ColumnsAndDataTypes.Clear();
 
-        for (int i = 0; i < columns.Count; i++)
+        foreach (string header in headers)
+            AddColumn(header);
+    }
+
+    private void BindColumnsFrom(int index)
+    {
+        for (int i = index; i < ColumnsAndDataTypes.Count; i++)
         {
-            var dataGridColumn = AddColumn(columns[i].Header.ToString());
-            dataGridColumn.Binding = new Binding($"Cells[{i}].Value");
+            var column = ColumnsAndDataTypes[i].DataGridTextColumn;
+            column.Binding = new Binding($"Cells[{i}].Value");
+            column.SortMemberPath = $"Cells[{i}].ComparableValue";
         }
+    }
+
+    // Sort paths contain storage indexes, which can become invalid when the schema changes.
+    private void ClearSort()
+    {
+        if (DataGrid.Items.SortDescriptions.Count == 0)
+            return;
+
+        DataGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        DataGrid.Items.SortDescriptions.Clear();
+        foreach (var column in DataGrid.Columns)
+            column.SortDirection = null;
+    }
+
+    internal void RefreshSort()
+    {
+        if (DataGrid.Items.SortDescriptions.Count > 0 && DataGrid.CommitEdit(DataGridEditingUnit.Row, true))
+            CollectionViewSource.GetDefaultView(Records).Refresh();
     }
 
     public void ChangeColumnDataType(ColumnInformation column, CellDataType cellDataType)
@@ -108,6 +132,7 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
             if (columnIndex < record.Cells.Count)
                 record.Cells[columnIndex].CellDataType = cellDataType;
 
+        RefreshSort();
         OnChanged();
     }
 
@@ -138,19 +163,6 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
         return column != null ? DataGrid.Columns.IndexOf(column) : -1;
     }
 
-    public int GetIdOfColumnByHeader(string header)
-    {
-        int columnIndex = -1;
-        for (int i = 0; i < DataGrid.Columns.Count; i++)
-            if (DataGrid.Columns[i].Header.ToString()?.ToLower() == header.ToLower())
-            {
-                columnIndex = i;
-                break;
-            }
-
-        return columnIndex;
-    }
-
     public int GetNumberOfColumns()
     {
         return DataGrid.Columns.Count;
@@ -171,8 +183,10 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
     {
         if (CanEditColumn(columnIndex))
         {
+            ClearSort();
             DataGrid.Columns.RemoveAt(columnIndex);
             ColumnsAndDataTypes.RemoveAt(columnIndex);
+            BindColumnsFrom(columnIndex);
             OnChanged();
         }
     }
@@ -187,7 +201,7 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
             return;
 
         DataGrid.Columns[columnIndex].Header = header;
-        ColumnsAndDataTypes[columnIndex].DataGridTextColumn.Header = header;
+        ColumnsAndDataTypes[columnIndex].OnPropertyChanged(nameof(ColumnInformation.Header));
         ColumnsAndDataTypes[columnIndex].OnPropertyChanged(nameof(ColumnInformation.DisplayText));
         OnChanged();
     }

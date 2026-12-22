@@ -1,11 +1,13 @@
 ﻿using System.ComponentModel;
 using System.Globalization;
+using WatchedFilmsTracker.Source.Models;
 using static WatchedFilmsTracker.Source.ManagingRecords.CellDataType;
 
 namespace WatchedFilmsTracker.Source.ManagingRecords;
 
 public sealed class Cell : INotifyPropertyChanged
 {
+    private static readonly DateSettings DefaultDates = new();
     private bool _isValid;
     private string _value = string.Empty;
 
@@ -23,17 +25,19 @@ public sealed class Cell : INotifyPropertyChanged
         Validate();
     }
 
-    public object ComparableValue
+    internal DateSettings DateSettings { get; set; } = DefaultDates;
+
+    // A typed column must never mix dates or numbers with strings in WPF's comparer.
+    public object? ComparableValue
     {
         get
         {
             return CellDataType switch
             {
-                Number => int.TryParse(Value, out var number) ? number : Value,
-                Date => DateTime.TryParseExact(Value, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None,
-                    out var date)
-                    ? date
-                    : Value,
+                Number => decimal.TryParse(Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+                    ? number
+                    : null,
+                Date => DateSettings.ParseDate(Value),
                 _ => Value
             };
         }

@@ -1,5 +1,5 @@
 param(
-    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net8.0-windows7.0\WatchedFilmsTracker.dll')
+    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net11.0-windows\win-x64\WatchedFilmsTracker.dll')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,7 +53,7 @@ $window = $null
 try {
     Set-Location -LiteralPath $testRoot
     [Environment]::CurrentDirectory = $testRoot
-    $window = [WatchedFilmsTracker.MainWindow]::new()
+    $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
     $window.Opacity = 0
     $window.ShowActivated = $false
     $window.ShowInTaskbar = $false
@@ -74,11 +74,13 @@ try {
         Invoke-WindowHandler 'UseJsonCompanionCheckBox_Click' @($jsonCheckBox, [Windows.RoutedEventArgs]::new())
     }
     $choice = Invoke-DialogChoice 'Cancel' $disableAction
-    Assert-True ($file.Metadata.StoreInJson -and $jsonCheckBox.IsChecked -eq $true -and [IO.File]::Exists($jsonPath)) 'Closing the deletion dialog cancels disabling JSON and restores the checkbox.'
+    Assert-True ($file.Metadata.StoreInJson -and $jsonCheckBox.IsChecked -eq $true -and
+        $window.FindName('FilePreferencesTab').IsEnabled -and [IO.File]::Exists($jsonPath)) 'Canceling deletion restores the checkbox and keeps File Preferences enabled.'
     Assert-True ($choice.PrimaryLabel -eq 'Delete JSON file' -and $choice.SecondaryLabel -eq 'Keep JSON file') 'Deletion choices explicitly name the file action.'
     $jsonBefore = [IO.File]::ReadAllText($jsonPath)
     $null = Invoke-DialogChoice 'SecondaryButton' $disableAction
-    Assert-True (-not $file.Metadata.StoreInJson -and [IO.File]::ReadAllText($jsonPath) -eq $jsonBefore) 'Keep JSON file disables future JSON saves and preserves the existing file.'
+    Assert-True (-not $file.Metadata.StoreInJson -and -not $window.FindName('FilePreferencesTab').IsEnabled -and
+        [IO.File]::ReadAllText($jsonPath) -eq $jsonBefore) 'Keep JSON file disables File Preferences and preserves the existing file.'
     $file.SetCompanionStorage($true)
     $null = Invoke-DialogChoice 'PrimaryButton' $disableAction
     Assert-True (-not $file.Metadata.StoreInJson -and -not [IO.File]::Exists($jsonPath) -and [IO.File]::Exists($csvPath)) 'Delete JSON file disables JSON and removes only the companion.'

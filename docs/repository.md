@@ -78,7 +78,7 @@ A numeric tag marked as a prerelease on GitHub appears as **Preview**. Other suf
 and `-snapshot` are recognised on installed builds and excluded from the offers. Each choice links to its own
 GitHub release page. Startup checks use the same selection rules as manual checks.
 
-Debug builds include **Stable only**, **Beta only** and **Both** under **Settings → Program updates**. These
+Debug builds include **Stable only**, **Beta only** and **Both** under **Program Settings → Program updates**. These
 checks run offline and disable the download links. From 0.15, the individual checks simulate 0.16 Stable or
 0.16 Beta 1. **Both** offers 0.16 Stable and 0.17 Beta 1. On an installed beta, **Beta only** advances its
 beta number.

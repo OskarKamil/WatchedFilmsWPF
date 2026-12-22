@@ -33,6 +33,11 @@ public static class CommonCollections
     public static Dictionary<string, CommonCollectionType> CommonCollectionsSet { get; } =
         new(StringComparer.OrdinalIgnoreCase);
 
+    internal static bool IsDefaultDateHeader(string header)
+    {
+        return header.Trim().ToLowerInvariant() is "finish date" or "watch date" or "watched date" or "played date";
+    }
+
     public static IEnumerable<CommonCollectionType> GetAllCollectionsAlphabetically()
     {
         if (_sortedCollections == null)

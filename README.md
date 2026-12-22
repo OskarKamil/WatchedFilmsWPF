@@ -19,7 +19,7 @@ Parts of this app were developed with AI assistance.
   release year, personal rating, watch date, and comments.
 - **CSV File Storage:** Data is stored in a CSV file, ensuring easy access and portability.
 - **File snapshots** keep the last five versions of each collection by default. Change the limit or turn backups off
-  under **Settings → File snapshots**. See [how to recover a collection](docs/architecture.md#file-snapshots).
+  under **Program Settings → File snapshots**. See [how to recover a collection](docs/architecture.md#file-snapshots).
 - **Data Visualisation:** View film records in an intuitive table format.
 - **Statistics:** Access simple statistics such as average rating per film and films watched per day or week.
 - **Sorting:** Sort films by title, release year, watch date, personal rating, or comments for better organisation.
@@ -50,15 +50,17 @@ the side menu
 - **.NET Framework:** The .NET Framework is required, which is typically pre-installed on Windows systems.
 - **Additional Libraries:** None
 
-## Limitations
+## Dates and column types
 
-Currently, the application only allows reading text and CSV files with the specific number of columns: English title,
-original title, type, release year, personal rating, watch date, and comments. The application will not work with files
-that have a different number of columns or a different column order. If the file has more columns, the application will
-ignore columns not included in the specifications, which will lead to data loss. Work is ongoing to allow more
-flexibility in the file reading process. In the upcoming releases, the application will be able to read files with any
-number of columns and any column order, and it will let users edit the columns in the program interface. Users will be
-able to delete, add, or remove columns from the file.
+Tick **Use JSON companion file** in **File information** to enable **File Preferences**. Choose a date format
+that matches the values in your file. Select an **Autofill column** and tick **Default date is today for new rows**
+to fill that column when you add a row. The built-in film, game, book, comic and TV series templates use **Finish
+Date**.
+
+To sort other columns chronologically, set their type to **Date** under **Table structure** and apply the changes.
+All Date columns use the same format, even with autofill off. When changing formats, choose **Convert dates**
+to preserve the calendar dates and their sort order. Choose **Change format only** if the existing text already
+uses the new format. Save the collection to write converted dates to the CSV and preferences to its JSON companion.
 
 ## Usage
 
@@ -85,7 +87,7 @@ git clone https://github.com/OskarKamil/WatchedFilmsWPF.git
 
 ### 3. Updating the Application
 
-Open **Settings → Program updates** and select **Check for updates**. You can also enable **Check for updates
+Open **Program Settings → Program updates** and select **Check for updates**. You can also enable **Check for updates
 on startup**. When an update is available, the notification at the bottom of the window opens the same panel.
 
 Choose **Stable** for everyday use. If a newer beta or preview is available, you can choose it separately for

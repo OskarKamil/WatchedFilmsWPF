@@ -140,8 +140,14 @@ try {
     Save-Visual $window.Content 1230 (Join-Path $OutputDirectory 'main-window-preview.png') 760
     $window.FindName('SettingsTab').IsSelected = $true
     Save-Visual $window.Content 1008 (Join-Path $OutputDirectory 'settings-preview.png') 661
-    $window.FindName('TableStructureTab').IsSelected = $true
-    Save-Visual $window.Content 844 (Join-Path $OutputDirectory 'table-structure-preview.png') 510
+    $window.FindName('FilePreferencesTab').IsSelected = $true
+    Save-Visual $window.Content 844 (Join-Path $OutputDirectory 'file-preferences-preview.png') 510
+    $records = $window.CurrentWorkingFile().CollectionOfRecords
+    $preview = $records.GetType().GetMethod('PreviewDateFormatChange', [Reflection.BindingFlags]'Instance,NonPublic')
+    $change = $preview.Invoke($records, @('yyyy-MM-dd'))
+    $dialog = [Activator]::CreateInstance([WatchedFilmsTracker.Source.Views.DateFormatDialog],
+        [Reflection.BindingFlags]'NonPublic,Instance', $null, @($change), $null)
+    Save-Visual $dialog.Content 424 (Join-Path $OutputDirectory 'date-format-dialog-preview.png')
 }
 finally {
     if ($window -ne $null) {

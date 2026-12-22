@@ -1,5 +1,5 @@
 param(
-    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net8.0-windows7.0\WatchedFilmsTracker.dll'),
+    [string]$AssemblyPath = (Join-Path $PSScriptRoot '..\bin\Debug\net11.0-windows\win-x64\WatchedFilmsTracker.dll'),
     [string]$StartupDirectory
 )
 
@@ -79,7 +79,7 @@ function Invoke-SaveSequence([string[]]$Choices, [scriptblock]$Action) {
 if (-not [string]::IsNullOrWhiteSpace($StartupDirectory)) {
     Set-Location -LiteralPath $StartupDirectory
     [Environment]::CurrentDirectory = $StartupDirectory
-    $window = [WatchedFilmsTracker.MainWindow]::new()
+    $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
     try {
         Pump-Dispatcher
         $restored = Get-OpenedFiles
@@ -89,6 +89,11 @@ if (-not [string]::IsNullOrWhiteSpace($StartupDirectory)) {
             Assert-True ([IO.Path]::GetFileName($restored[$index].Filepath) -eq $expectedNames[$index]) "Startup preserves tab order at position $index."
         }
         Assert-True ([IO.Path]::GetFileName($window.CurrentWorkingFile().Filepath) -eq 'second collection.csv') 'Startup restores the previously active saved tab.'
+        Assert-True ($window.FindName('FilePreferencesTab').IsSelected -and
+            $window.FindName('DateFormatComboBox').SelectedValue -ceq 'yyyy-MM-dd') 'File Preferences opens after the active JSON collection is restored.'
+        Invoke-Manager 'SelectFile' @($restored[0])
+        Assert-True ($window.FindName('FileInformationTab').IsSelected -and
+            -not $window.FindName('FilePreferencesTab').IsEnabled) 'Selecting a CSV-only tab falls back to File information.'
     }
     finally {
         $window.FindName('CollectionStatisticsPanel').RaiseEvent(
@@ -107,11 +112,13 @@ $paths = [string[]]@(
     (Join-Path $testRoot 'third collection.csv'),
     (Join-Path $testRoot 'fourth collection.csv'))
 $configPath = Join-Path $testRoot 'settings.conf'
+$jsonPath = [IO.Path]::ChangeExtension($paths[1], '.metadata.json')
 $window = $null
 try {
     Set-Location -LiteralPath $testRoot
     [Environment]::CurrentDirectory = $testRoot
     foreach ($path in $paths) { [IO.File]::WriteAllText($path, "Title,Release Year`r`nOriginal,2020`r`n") }
+    [IO.File]::WriteAllText($jsonPath, '{"dateSettings":{"format":"yyyy-MM-dd"},"statisticsSettings":{"loadOnOpen":false}}')
 
     [WatchedFilmsTracker.Source.Managers.SettingsManager]::LoadDefaultSettings()
     [WatchedFilmsTracker.Source.Managers.SettingsManager]::RestorePreviousSession = $true
@@ -145,30 +152,30 @@ try {
         [WatchedFilmsTracker.Source.Managers.SettingsManager]::SessionFilePaths.Count -eq 0) 'The new preference takes precedence and a malformed session list is ignored safely.'
     [IO.File]::Delete($configPath)
 
-    $window = [WatchedFilmsTracker.MainWindow]::new()
+    $window = [WatchedFilmsTracker.Source.Views.MainWindow]::new()
     $window.Opacity = 0
     $window.ShowActivated = $false
     $window.ShowInTaskbar = $false
     $window.Show()
-    Invoke-Manager 'CreateNewWorkingFile' @($paths[0])
-    Invoke-Manager 'CreateNewWorkingFile' @($paths[1])
+    Invoke-Manager 'CreateNewCollectionFile' @($paths[0])
+    Invoke-Manager 'CreateNewCollectionFile' @($paths[1])
     $opened = Get-OpenedFiles
     $first = $opened[0]
     $second = $opened[1]
     $first.CollectionOfRecords.ObservableCollectionOfRecords[0].Cells[1].Value = 'Changed first'
-    Invoke-Manager 'CreateNewWorkingFile' @([IO.Path]::GetFileName($paths[0]))
-    Invoke-Manager 'CreateNewWorkingFile' @($paths[0].ToUpperInvariant())
+    Invoke-Manager 'CreateNewCollectionFile' @([IO.Path]::GetFileName($paths[0]))
+    Invoke-Manager 'CreateNewCollectionFile' @($paths[0].ToUpperInvariant())
     Assert-True ($opened.Count -eq 2 -and [object]::ReferenceEquals($window.CurrentWorkingFile(), $first) -and
         $first.CollectionOfRecords.ObservableCollectionOfRecords[0].Cells[1].Value -eq 'Changed first' -and $first.HasUnsavedChanges) 'Relative and case-variant duplicate opens activate the existing dirty tab without reloading it.'
     [IO.File]::Delete($paths[0])
-    Invoke-Manager 'CreateNewWorkingFile' @($paths[0])
+    Invoke-Manager 'CreateNewCollectionFile' @($paths[0])
     Assert-True ($opened.Count -eq 2 -and [object]::ReferenceEquals($window.CurrentWorkingFile(), $first)) 'An already open path remains a duplicate even if its file was removed from disk.'
     [IO.File]::WriteAllText($paths[0], "Title,Release Year`r`nOriginal,2020`r`n")
 
     $films = [WatchedFilmsTracker.Source.Models.CommonCollections]::GetCommonCollectionByName('Films')
-    Invoke-Manager 'CreateEmptyWorkingFile' @($films)
+    Invoke-Manager 'CreateEmptyCollectionFile' @($films)
     $firstDraft = $opened[$opened.Count - 1]
-    Invoke-Manager 'CreateEmptyWorkingFile' @($films)
+    Invoke-Manager 'CreateEmptyCollectionFile' @($films)
     $secondDraft = $opened[$opened.Count - 1]
     Assert-True ($opened.Count -eq 4 -and $firstDraft.Filepath -eq '' -and $secondDraft.Filepath -eq '' -and
         -not [object]::ReferenceEquals($firstDraft, $secondDraft)) 'Multiple unsaved collections without paths can remain open.'
@@ -177,8 +184,8 @@ try {
     catch [InvalidOperationException] { }
     Assert-True ($firstDraft.Filepath -eq '' -and [Convert]::ToBase64String([IO.File]::ReadAllBytes($paths[0])) -eq $firstBytes) 'Saving another tab to an open path is rejected before overwriting the CSV.'
 
-    Invoke-Manager 'CreateNewWorkingFile' @($paths[2])
-    Invoke-Manager 'CreateNewWorkingFile' @($paths[3])
+    Invoke-Manager 'CreateNewCollectionFile' @($paths[2])
+    Invoke-Manager 'CreateNewCollectionFile' @($paths[3])
     $third = $opened[4]
     $fourth = $opened[5]
     foreach ($file in @($second, $third, $fourth)) {
@@ -209,6 +216,7 @@ try {
         [IO.File]::ReadAllText($configPath) -eq $configBeforeCancel) 'Cancel retains every tab and leaves the previous saved session unchanged.'
 
     Invoke-Manager 'SelectFile' @($second)
+    $window.FindName('FilePreferencesTab').IsSelected = $true
     $completeArgs = [ComponentModel.CancelEventArgs]::new()
     $sequence = Invoke-SaveSequence @('DiscardButton', 'DiscardButton', 'DiscardButton') {
         Invoke-WindowHandler 'MainWindow_Closing' @($window, $completeArgs)
@@ -222,7 +230,12 @@ try {
         Assert-True ([IO.File]::ReadAllText($path) -eq $diskBefore[$path]) 'Do not save leaves that file unchanged on disk.'
     }
 
-    & (Get-Process -Id $PID).Path -NoProfile -STA -File $PSCommandPath -AssemblyPath $assemblyPathResolved -StartupDirectory $testRoot
+    $hostPath = (Get-Process -Id $PID).Path
+    $hostArgs = @()
+    if ([IO.Path]::GetFileNameWithoutExtension($hostPath) -eq 'dotnet') {
+        $hostArgs = @(Join-Path $PSHOME 'pwsh.dll')
+    }
+    & $hostPath @hostArgs -NoProfile -STA -File $PSCommandPath -AssemblyPath $assemblyPathResolved -StartupDirectory $testRoot
     Assert-True ($LASTEXITCODE -eq 0) 'Session restoration succeeds in a separate fresh process.'
 
     Reset-OpenedFiles
@@ -254,7 +267,7 @@ finally {
     if (-not $resolvedRoot.StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()), [StringComparison]::OrdinalIgnoreCase)) {
         throw 'Refusing cleanup outside the system temporary directory.'
     }
-    foreach ($path in $paths + @($configPath)) {
+    foreach ($path in $paths + @($configPath, $jsonPath)) {
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
     }
     Remove-Item -LiteralPath $resolvedRoot

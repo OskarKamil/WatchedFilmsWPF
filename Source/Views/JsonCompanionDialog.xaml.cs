@@ -21,7 +21,7 @@ public partial class JsonCompanionDialog : Window
         {
             Title = "JSON for new collection";
             DescriptionText.Text =
-                "Create a JSON companion file for this collection? It stores collection metadata, statistics and refresh preferences. The JSON file will be created beside the CSV when you save the collection.";
+                "Create a JSON companion file for this collection? This enables File Preferences and saves column types, date settings and statistics beside the CSV when you save.";
             PrimaryButton.Content = "Create JSON when saving";
             SecondaryButton.Content = "Use CSV only";
             PrimaryButton.IsDefault = true;

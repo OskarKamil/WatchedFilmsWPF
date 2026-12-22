@@ -15,8 +15,8 @@ public enum NewFileJsonPreference
 public enum SidebarTab
 {
     FileInformation,
-    Settings,
-    TableStructure
+    ProgramSettings,
+    FilePreferences
 }
 
 /// <summary>
@@ -98,12 +98,6 @@ public static class SettingsManager
     {
         get => bool.Parse(Settings["check_update_on_startup"]);
         set => Settings["check_update_on_startup"] = value.ToString();
-    }
-
-    public static bool DefaultDateIsToday
-    {
-        get => bool.Parse(Settings["default_date_is_today"]);
-        set => Settings["default_date_is_today"] = value.ToString();
     }
 
     public static bool RestorePreviousSession
@@ -216,7 +210,6 @@ public static class SettingsManager
         FileSnapshotsEnabled = true;
         SnapshotsPerFile = DefaultSnapshotsPerFile;
         CheckUpdateOnStartup = false;
-        DefaultDateIsToday = true;
         RestorePreviousSession = true;
         JsonForNewFiles = NewFileJsonPreference.AskEachTime;
         SelectedSidebarTab = SidebarTab.FileInformation;
@@ -287,6 +280,12 @@ public static class SettingsManager
                             break;
 
                         case "selected_sidebar_tab":
+                            value = value switch
+                            {
+                                "Settings" => nameof(SidebarTab.ProgramSettings),
+                                "TableStructure" => nameof(SidebarTab.FilePreferences),
+                                _ => value
+                            };
                             if (Enum.TryParse(value, true, out SidebarTab tab) && Enum.IsDefined(tab))
                                 SelectedSidebarTab = tab;
                             else
@@ -313,7 +312,6 @@ public static class SettingsManager
                         case "auto_save":
                         case "file_snapshots_enabled":
                         case "check_update_on_startup":
-                        case "default_date_is_today":
                         case "collection_statistics_expanded":
                         case "scroll_last_position":
                             if (bool.TryParse(value, out _))

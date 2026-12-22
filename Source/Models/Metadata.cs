@@ -5,6 +5,12 @@ using WatchedFilmsTracker.Source.Statistics;
 
 namespace WatchedFilmsTracker.Source.Models;
 
+public sealed record ColumnSettings(
+    string Header,
+    string DataType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    bool IsDefaultDateColumn = false);
+
 /// <summary>Collection information persisted exclusively in the JSON companion file.</summary>
 public sealed class Metadata
 {
@@ -15,6 +21,8 @@ public sealed class Metadata
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public string CollectionType { get; set; } = "Other";
     public string? Delimiter { get; set; }
+    public DateSettings DateSettings { get; set; } = new();
+    public List<ColumnSettings>? ColumnSettings { get; set; }
     public ObservableCollection<StatisticDefinition> Statistics { get; set; } = new();
     public ObservableCollection<DeletedStatistic> RecentlyDeletedStatistics { get; set; } = new();
     public StatisticsSettings StatisticsSettings { get; set; } = new();
