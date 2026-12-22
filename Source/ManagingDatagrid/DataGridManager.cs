@@ -15,6 +15,28 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
     public DataGrid DataGrid { get; set; } = dataGrid;
     private ObservableCollection<RecordModel> Records { get; } = records;
 
+    internal int SelectedEditableColumnIndex
+    {
+        get
+        {
+            var cells = DataGrid.SelectedCells;
+            if (cells.Count == 0)
+                return -1;
+
+            int index = DataGrid.Columns.IndexOf(cells[0].Column);
+            if (!CanEditColumn(index))
+                return -1;
+
+            // A range or full row can include the row numbers even when it starts in a data column.
+            if (cells.Count > 1 && ColumnsAndDataTypes.Any(column => column.IsGenerated &&
+                                                                     cells.Any(cell =>
+                                                                         cell.Column == column.DataGridTextColumn)))
+                return -1;
+
+            return index;
+        }
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
@@ -39,16 +61,23 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
 
     /// <summary>
     ///     Inserts a new text column at the specified index in the managed <see cref="DataGrid" />.
-    ///     The inserted column's data type is set to the default type (<see cref="CellDataType.String" />).
     /// </summary>
     /// <param name="index">Zero-based index at which to insert the new column.</param>
     /// <param name="header">The displayed header for the new column.</param>
+    /// <param name="cellDataType">Initial type for the column and its cells.</param>
+    /// <param name="isGenerated">Whether the application owns the column and its values.</param>
     /// <returns>A <see cref="ColumnInformation" /> describing the newly created column and its data type.</returns>
-    public ColumnInformation AddColumnAtIndex(int index, string header)
+    public ColumnInformation AddColumnAtIndex(int index, string header,
+        CellDataType cellDataType = CellDataType.String, bool isGenerated = false)
     {
-        var newColumn = new DataGridTextColumn { Header = header };
+        var newColumn = new DataGridTextColumn
+        {
+            Header = header,
+            IsReadOnly = isGenerated,
+            CanUserReorder = !isGenerated
+        };
         DataGrid.Columns.Insert(index, newColumn);
-        var newColumnInformation = new ColumnInformation(newColumn, CellDataType.String, this);
+        var newColumnInformation = new ColumnInformation(newColumn, cellDataType, this) { IsGenerated = isGenerated };
         ColumnsAndDataTypes.Insert(index, newColumnInformation);
         OnChanged();
         return newColumnInformation;
@@ -70,7 +99,7 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
     public void ChangeColumnDataType(ColumnInformation column, CellDataType cellDataType)
     {
         int columnIndex = ColumnsAndDataTypes.IndexOf(column);
-        if (columnIndex == -1 || column.CellDataType == cellDataType)
+        if (columnIndex == -1 || column.IsGenerated || column.CellDataType == cellDataType)
             return;
 
         column.CellDataType = cellDataType;
@@ -132,9 +161,15 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
         foreach (ColumnInformation column in ColumnsAndDataTypes) ChangeColumnDataType(column, CellDataType.String);
     }
 
+    internal bool CanEditColumn(int columnIndex)
+    {
+        return columnIndex >= 0 && columnIndex < ColumnsAndDataTypes.Count &&
+               !ColumnsAndDataTypes[columnIndex].IsGenerated;
+    }
+
     public void RemoveColumnAt(int columnIndex)
     {
-        if (columnIndex >= 0 && columnIndex < DataGrid.Columns.Count)
+        if (CanEditColumn(columnIndex))
         {
             DataGrid.Columns.RemoveAt(columnIndex);
             ColumnsAndDataTypes.RemoveAt(columnIndex);
@@ -144,6 +179,9 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
 
     public void RenameColumnAt(int columnIndex, string header)
     {
+        if (!CanEditColumn(columnIndex))
+            return;
+
         string oldHeader = DataGrid.Columns[columnIndex].Header?.ToString() ?? string.Empty;
         if (string.Equals(oldHeader, header, StringComparison.Ordinal))
             return;

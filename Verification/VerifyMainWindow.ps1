@@ -19,17 +19,16 @@ function Assert-True([bool]$Condition, [string]$Message) {
     Write-Output "PASS: $Message"
 }
 
-function Assert-SelectionActions([bool]$Enabled, [string]$Message) {
-    $mismatches = @('buttonDeleteFilmRecord', 'buttoRemoveColumn', 'buttoRenameColumn' | Where-Object {
-        $window.FindName($_).IsEnabled -ne $Enabled
-    })
-    Assert-True ($mismatches.Count -eq 0) $Message
+function Assert-SelectionActions([bool]$Enabled, [string]$Message, [bool]$ColumnEnabled = $Enabled) {
+    Assert-True ($window.FindName('buttonDeleteFilmRecord').IsEnabled -eq $Enabled -and
+        $window.FindName('buttoRemoveColumn').IsEnabled -eq $ColumnEnabled -and
+        $window.FindName('buttoRenameColumn').IsEnabled -eq $ColumnEnabled) $Message
 }
 
-function Select-FirstCell($Collection) {
+function Select-FirstCell($Collection, [int]$ColumnIndex = 0) {
     $grid = $Collection.DataGrid
     $record = $Collection.GetObservableCollectionOfRecords()[0]
-    $grid.SelectedCells.Add([Windows.Controls.DataGridCellInfo]::new($record, $grid.Columns[0]))
+    $grid.SelectedCells.Add([Windows.Controls.DataGridCellInfo]::new($record, $grid.Columns[$ColumnIndex]))
 }
 
 function Pump-Dispatcher([int]$Milliseconds = 20) {
@@ -402,6 +401,10 @@ try {
     Update-TestLayout
     $applyChanges = $window.FindName('ApplyChangesButton')
     Assert-True ($applyChanges.ActualHeight -gt 0 -and $applyChanges.IsEnabled) "Apply changes is visible and enabled with an open collection in $configuration builds."
+    $columnItems = $window.FindName('ItemsColumnsDataTypes')
+    $generatedTypes = $columnItems.ItemTemplate.FindName('ColumnTypeChoices', $columnItems.ItemContainerGenerator.ContainerFromIndex(0))
+    $dataTypes = $columnItems.ItemTemplate.FindName('ColumnTypeChoices', $columnItems.ItemContainerGenerator.ContainerFromIndex(1))
+    Assert-True ($null -ne $generatedTypes -and -not $generatedTypes.IsEnabled -and $dataTypes.IsEnabled) 'Only the generated column has disabled type choices.'
 
     $resultItems = $panel.FindName('StatisticResultsItems')
     foreach ($rowCount in 1, 50) {
@@ -484,7 +487,7 @@ try {
     $jsonPathBox.GetBindingExpression([Windows.Controls.TextBox]::TextProperty).UpdateTarget()
     Invoke-WindowHandler 'UpdateFileInformation' @()
 
-    [IO.File]::WriteAllText($csvPath, "Title`tRelease Year`r`nExample`t2020`r`nAnother`t1998`r`n")
+    [IO.File]::WriteAllText($csvPath, "#`tRelease Year`r`nExample`t2020`r`nAnother`t1998`r`n")
     [IO.File]::WriteAllText($jsonPath, '{"collectionType":"Podcasts","statisticsSettings":{"loadOnOpen":false}}')
     Invoke-Manager 'CreateNewCollectionFile' @($csvPath)
     $tabControl.SelectedItem = $tabs[$tabs.Count - 1]
@@ -505,7 +508,7 @@ try {
     $tabControl.SelectedItem = $tabs[0]
     Pump-Dispatcher
     Assert-True ($collectionType.SelectedItem -eq $films -and $collectionType.Items.Name -notcontains 'Podcasts') 'Switching tabs restores the type without the custom option from the other file.'
-    Assert-SelectionActions $true 'Switching tabs enables selection actions for the newly active selected cell.'
+    Assert-SelectionActions $true 'Switching to a selected row number enables row deletion and protects the column.' $false
     Assert-True ($save.IsEnabled -and $revert.IsEnabled) 'Switching to the dirty collection enables Save and Revert.'
     $newFile.DataGrid.SelectedCells.Clear()
     Pump-Dispatcher
@@ -514,7 +517,19 @@ try {
     $tabControl.SelectedItem = $tabs[1]
     Select-FirstCell $currentFile
     Pump-Dispatcher
-    Assert-SelectionActions $true 'Selecting a cell in the active collection enables its selection actions.'
+    Assert-SelectionActions $true 'Selecting a row number enables row deletion and disables column removal and renaming.' $false
+    Invoke-WindowHandler 'RemoveColumnButton_Click' @($window, [Windows.RoutedEventArgs]::new())
+    Invoke-WindowHandler 'RenameColumnButton_Click' @($window, [Windows.RoutedEventArgs]::new())
+    Assert-True (-not $currentFile.HasUnsavedChanges -and $currentFile.DataGrid.Columns.Count -eq 3) 'Invoking column actions directly on a row number leaves the file clean and intact.'
+    $currentFile.DataGrid.SelectedCells.Clear()
+    Select-FirstCell $currentFile 1
+    Pump-Dispatcher
+    Assert-SelectionActions $true 'Selecting the CSV column also named # enables row and column actions.'
+    Select-FirstCell $currentFile
+    Pump-Dispatcher
+    Assert-SelectionActions $true 'A mixed selection that includes a row number protects the column.' $false
+    $currentFile.DataGrid.SelectedCells.Clear()
+    Select-FirstCell $currentFile 1
     Select-FirstCell $newFile
     $newFile.DataGrid.SelectedCells.Clear()
     Pump-Dispatcher

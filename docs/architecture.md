@@ -4,6 +4,10 @@ Records use a delimited text format, with the first line containing column names
 offers Tab, comma, semicolon and pipe delimiters. Values containing separators, quotes or line breaks are quoted. There
 is no CSV comment or inline metadata syntax. A normal record column named `Comments` remains ordinary record data.
 
+The grid pins a read-only `#` column on the left. Its numbers follow collection order, so sorting by `#` restores
+that order. Generated columns are marked in the live snapshot for exclusion from CSV saves. A CSV field named `#`
+remains editable and keeps its values when saved.
+
 Collection information lives in a sibling JSON file: `library.csv` uses `library.metadata.json`. Enable **Use JSON
 companion file** under the collection type in File information to create it immediately for an already saved collection.
 New collections remember the choice and create their companion beside the CSV on the first save. **Use JSON for new

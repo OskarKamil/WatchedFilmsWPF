@@ -14,14 +14,16 @@ public class ColumnInformation : INotifyPropertyChanged
     public ColumnInformation(DataGridTextColumn dataGridTextColumn, CellDataType cellDataType,
         DataGridManager dataGridManager)
     {
-        DataGridTextColumn = dataGridTextColumn;
+        _dataGridTextColumn = dataGridTextColumn;
         _cellDataType = cellDataType;
-        SelectedCellDataType = cellDataType;
+        _selectedCellDataType = cellDataType;
         DataGridManager = dataGridManager;
         UniqueId = Guid.NewGuid();
     }
 
     public DataGridManager DataGridManager { get; }
+
+    public bool IsGenerated { get; init; }
 
     public DataGridTextColumn DataGridTextColumn
     {
@@ -38,7 +40,7 @@ public class ColumnInformation : INotifyPropertyChanged
         get => _cellDataType;
         set
         {
-            if (_cellDataType != value)
+            if (!IsGenerated && _cellDataType != value)
             {
                 _cellDataType = value;
                 SelectedCellDataType = _cellDataType;
@@ -54,7 +56,7 @@ public class ColumnInformation : INotifyPropertyChanged
         get => _selectedCellDataType;
         set
         {
-            if (_selectedCellDataType != value)
+            if (!IsGenerated && _selectedCellDataType != value)
             {
                 _selectedCellDataType = value;
                 OnPropertyChanged();

@@ -120,7 +120,7 @@
                 </Label>
 
                 <!-- Second line: List all data types -->
-                <ItemsControl ItemsSource="{Binding DataGridManager.AllDataTypes}">
+                <ItemsControl x:Name="ColumnTypeChoices" ItemsSource="{Binding DataGridManager.AllDataTypes}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <RadioButton Content="{Binding}" Margin="0,0,14,0"
@@ -164,6 +164,11 @@
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
             </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsGenerated}" Value="True">
+                    <Setter TargetName="ColumnTypeChoices" Property="IsEnabled" Value="False" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
     </Window.Resources>
 
@@ -652,7 +657,7 @@
                                 </StackPanel>
                             </Button>
                             <Button x:Name="buttoRemoveColumn" ToolTip="Remove column"
-                                    IsEnabled="{Binding CollectionActions.HasSelectedCells}"
+                                    IsEnabled="{Binding CollectionActions.CanEditSelectedColumn}"
                                     Click="RemoveColumnButton_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Source="/Assets/ButtonIcons/removeColumn.png" />
@@ -660,7 +665,7 @@
                                 </StackPanel>
                             </Button>
                             <Button x:Name="buttoRenameColumn" ToolTip="Rename column"
-                                    IsEnabled="{Binding CollectionActions.HasSelectedCells}"
+                                    IsEnabled="{Binding CollectionActions.CanEditSelectedColumn}"
                                     Click="RenameColumnButton_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <Image Source="/Assets/ButtonIcons/renameColumn.png" />

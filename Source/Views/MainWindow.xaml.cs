@@ -734,6 +734,7 @@ public partial class MainWindow : Window
             HasOpenCollection = collection != null,
             HasRecords = collection?.HasAtLeastOneRecord() == true,
             HasSelectedCells = collection?.HasSelectedCells() == true,
+            CanEditSelectedColumn = collection?.GetDataGridManager().SelectedEditableColumnIndex >= 0,
             HasUnsavedChanges = collection?.HasUnsavedChanges == true,
             CanOpenContainingFolder = collection?.DoesExistOnDisk() == true,
             CanSaveLocally = collection != null && !collection.DoesExistInLocalMyDataFolder()
@@ -751,7 +752,8 @@ public partial class MainWindow : Window
         if (collection != null && ReferenceEquals(sender, collection.DataGrid))
             _viewModel.CollectionActions = _viewModel.CollectionActions with
             {
-                HasSelectedCells = collection.HasSelectedCells()
+                HasSelectedCells = collection.HasSelectedCells(),
+                CanEditSelectedColumn = collection.GetDataGridManager().SelectedEditableColumnIndex >= 0
             };
     }
 

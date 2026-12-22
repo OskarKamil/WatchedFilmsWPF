@@ -7,15 +7,20 @@ namespace WatchedFilmsTracker.Source.Models;
 /// </summary>
 public sealed class CollectionDataSnapshot
 {
-    public CollectionDataSnapshot(IEnumerable<string> columns, IEnumerable<IEnumerable<string>> rows)
+    public CollectionDataSnapshot(IEnumerable<string> columns, IEnumerable<IEnumerable<string>> rows,
+        IEnumerable<int>? generatedColumnIndexes = null)
     {
         Columns = Array.AsReadOnly(columns.ToArray());
+        GeneratedColumnIndexes = Array.AsReadOnly(generatedColumnIndexes?.ToArray() ?? []);
         Rows = Array.AsReadOnly(rows
             .Select(row => (IReadOnlyList<string>)Array.AsReadOnly(row.ToArray()))
             .ToArray());
     }
 
     public IReadOnlyList<string> Columns { get; }
+
+    /// <summary>Columns available to live queries but excluded from the collection file.</summary>
+    public IReadOnlyList<int> GeneratedColumnIndexes { get; }
 
     public IReadOnlyList<IReadOnlyList<string>> Rows { get; }
 }

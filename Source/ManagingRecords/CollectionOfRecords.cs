@@ -59,30 +59,33 @@ public class CollectionOfRecords
     /// <summary>Copies the datasource in storage order, independent of filtering and visual column order.</summary>
     public CollectionDataSnapshot CreateSnapshot()
     {
+        var columns = DataGridManager.ColumnsAndDataTypes;
         return new CollectionDataSnapshot(
-            DataGridManager.ColumnsAndDataTypes.Select(column =>
-                column.DataGridTextColumn.Header?.ToString() ?? string.Empty),
-            ObservableCollectionOfRecords.Select(record => record.Cells.Select(cell => cell.Value)));
+            columns.Select(column => column.DataGridTextColumn.Header?.ToString() ?? string.Empty),
+            ObservableCollectionOfRecords.Select(record => record.Cells.Select(cell => cell.Value)),
+            Enumerable.Range(0, columns.Count).Where(index => columns[index].IsGenerated));
     }
 
-    /// <summary>
-    ///     Creates an empty record and adds it to the list of records.
-    ///     Sets all cells of the new record as Number type. TO BE CHANGED LATER
-    /// </summary>
-    public void AddEmptyRecordToList()
+    private RecordModel CreateRecord(IReadOnlyList<string> values)
     {
-        RecordModel newRecord = new RecordModel(new List<Cell>());
-
-        for (int i = 0; i < DataGridManager.DataGrid.Columns.Count; i++)
+        List<Cell> cells = new(DataGridManager.ColumnsAndDataTypes.Count);
+        int valueIndex = 0;
+        foreach (var column in DataGridManager.ColumnsAndDataTypes)
         {
-            CellDataType newCellCellDataType = DataGridManager.ColumnsAndDataTypes[i].CellDataType;
-            newRecord.AddNewCell(newCellCellDataType);
+            string value = column.IsGenerated
+                ? (ObservableCollectionOfRecords.Count + 1).ToString()
+                : valueIndex < values.Count
+                    ? values[valueIndex++]
+                    : string.Empty;
+            cells.Add(new Cell(value, column.CellDataType));
         }
 
-        // Adding ID to the new record if ID column exists
-        int indexOfColumnId = DataGridManager.GetIdOfColumnByHeader("#");
-        if (indexOfColumnId != -1)
-            newRecord.Cells[indexOfColumnId].Value = (ObservableCollectionOfRecords.Count + 1).ToString();
+        return new RecordModel(cells);
+    }
+
+    public void AddEmptyRecordToList()
+    {
+        RecordModel newRecord = CreateRecord([]);
 
         if (SettingsManager.DefaultDateIsToday)
         {
@@ -102,31 +105,12 @@ public class CollectionOfRecords
 
     public void AddRecordFromText(string text, string delimiter)
     {
-        RecordModel newRecord = new RecordModel(new List<Cell>());
-        List<string> values = text.Split(delimiter).ToList();
-
-        for (int i = 0; i < DataGridManager.ColumnsAndDataTypes.Count; i++)
-            newRecord.AddNewCell(i < values.Count ? values[i] : string.Empty);
-
-        //int indexOfColumnID = DataGridManager.GetIdOfColumnByHeader("#");
-        //if (indexOfColumnID != -1)
-        //    newRecord.Cells[indexOfColumnID].NumberValue = (ObservableCollectionOfRecords.Count + 1);
-
-        ObservableCollectionOfRecords.Add(newRecord);
+        ObservableCollectionOfRecords.Add(CreateRecord(text.Split(delimiter)));
     }
 
     public void AddRecordFromStringList(List<string> list, string delimiter)
     {
-        RecordModel newRecord = new RecordModel(new List<Cell>());
-
-        for (int i = 0; i < DataGridManager.ColumnsAndDataTypes.Count; i++)
-            newRecord.AddNewCell(i < list.Count ? list[i] : string.Empty);
-
-        //int indexOfColumnID = DataGridManager.GetIdOfColumnByHeader("#");
-        //if (indexOfColumnID != -1)
-        //    newRecord.Cells[indexOfColumnID].NumberValue = (ObservableCollectionOfRecords.Count + 1);
-
-        ObservableCollectionOfRecords.Add(newRecord);
+        ObservableCollectionOfRecords.Add(CreateRecord(list));
     }
 
     /// <summary>
@@ -134,25 +118,21 @@ public class CollectionOfRecords
     /// </summary>
     public DataGridTextColumn CreateColumnWithIds()
     {
+        var existing = DataGridManager.ColumnsAndDataTypes.FirstOrDefault(column => column.IsGenerated);
+        if (existing != null)
+            return existing.DataGridTextColumn;
+
         BeginChangeDeferral();
         try
         {
-            var newColumnInformation = CreateNewColumnAtIndex(0, "#");
+            var newColumnInformation = CreateNewColumnAtIndex(0, "#", CellDataType.Number, true);
             var newColumn = newColumnInformation.DataGridTextColumn;
             newColumn.DisplayIndex = 0;
-            newColumn.IsReadOnly = true;
-            newColumn.CanUserReorder = false;
-
-            newColumn.Binding = new Binding("Cells[0].Value");
+            // Keep other columns from being dragged ahead of the row numbers.
+            DataGridManager.DataGrid.FrozenColumnCount = 1;
             newColumn.SortMemberPath = "Cells[0].ComparableValue";
 
-            for (int i = 0; i < ObservableCollectionOfRecords.Count; i++)
-            {
-                ObservableCollectionOfRecords[i].Cells[0].Value = (i + 1).ToString();
-                ObservableCollectionOfRecords[i].Cells[0].CellDataType = CellDataType.Number;
-            }
-
-            newColumnInformation.CellDataType = CellDataType.Number;
+            RenumberRowsFrom(0);
             return newColumn;
         }
         finally
@@ -188,16 +168,22 @@ public class CollectionOfRecords
         }
     }
 
-    public ColumnInformation CreateNewColumnAtIndex(int index, string columnHeader)
+    public ColumnInformation CreateNewColumnAtIndex(int index, string columnHeader,
+        CellDataType cellDataType = CellDataType.String, bool isGenerated = false)
     {
         BeginChangeDeferral();
         try
         {
-            ColumnInformation column = DataGridManager.AddColumnAtIndex(index, columnHeader);
-            foreach (var recordModel in ObservableCollectionOfRecords) recordModel.InsertNewCellAt(index);
+            ColumnInformation column = DataGridManager.AddColumnAtIndex(index, columnHeader, cellDataType, isGenerated);
+            foreach (var recordModel in ObservableCollectionOfRecords)
+            {
+                recordModel.InsertNewCellAt(index);
+                recordModel.Cells[index].CellDataType = cellDataType;
+            }
+
             column.DataGridTextColumn.Binding = new Binding($"Cells[{index}].Value");
 
-            ShiftBindingAfterInsertion(0);
+            ShiftBindingAfterInsertion(index);
             return column;
         }
         finally
@@ -214,6 +200,9 @@ public class CollectionOfRecords
 
     public void DeleteColumnAt(int columnId)
     {
+        if (!DataGridManager.CanEditColumn(columnId))
+            return;
+
         BeginChangeDeferral();
         try
         {
@@ -243,17 +232,8 @@ public class CollectionOfRecords
         BeginChangeDeferral();
         try
         {
-            int indexOfColumnId = DataGridManager.GetIdOfColumnByHeader("#");
-            if (indexOfColumnId != -1)
-            {
-                int selectedIdColumnValue = int.Parse(selected.Cells[indexOfColumnId].Value);
-                ObservableCollectionOfRecords.Remove(selected);
-                RefreshFurtherIDs(selectedIdColumnValue);
-            }
-            else
-            {
-                ObservableCollectionOfRecords.Remove(selected);
-            }
+            ObservableCollectionOfRecords.RemoveAt(selectedIndex);
+            RenumberRowsFrom(selectedIndex);
         }
         finally
         {
@@ -270,21 +250,7 @@ public class CollectionOfRecords
 
     public void IdentifyColumnForDeletion()
     {
-        int columnId;
-        var selectedCells = DataGridManager.DataGrid.SelectedCells;
-
-        if (selectedCells.Count > 0)
-        {
-            var firstSelectedColumn = selectedCells.Select(sc => sc.Column).FirstOrDefault();
-            columnId = DataGridManager.DataGrid.Columns.IndexOf(firstSelectedColumn);
-        }
-        else
-        {
-            Debug.WriteLine("no selected cells");
-            return;
-        }
-
-        DeleteColumnAt(columnId);
+        DeleteColumnAt(DataGridManager.SelectedEditableColumnIndex);
     }
 
     public void PopulateListWithData(List<List<string>> list, string delimiter)
@@ -303,8 +269,8 @@ public class CollectionOfRecords
 
             Columns = columns;
             DataGridManager.BuildColumnsFromList(Columns);
-            PopulateListWithData(records, "\t");
             CreateColumnWithIds();
+            PopulateListWithData(records, "\t");
         }
         finally
         {
@@ -312,39 +278,32 @@ public class CollectionOfRecords
         }
     }
 
-    public void RefreshFurtherIDs(int idOfSelected)
+    private void RenumberRowsFrom(int startIndex)
     {
-        int indexOfColumnId = DataGridManager.GetIdOfColumnByHeader("#");
-        if (indexOfColumnId != -1)
-            foreach (var record in ObservableCollectionOfRecords)
-                if (idOfSelected <= int.Parse(record.Cells[indexOfColumnId].Value))
-                {
-                    int currentIndex = int.Parse(record.Cells[indexOfColumnId].Value);
-                    record.Cells[indexOfColumnId].Value = (currentIndex - 1).ToString();
-                }
+        var columns = DataGridManager.ColumnsAndDataTypes;
+        var rowNumbers = columns.FirstOrDefault(column => column.IsGenerated);
+        if (rowNumbers == null)
+            return;
+
+        int index = columns.IndexOf(rowNumbers);
+        for (int i = startIndex; i < ObservableCollectionOfRecords.Count; i++)
+            ObservableCollectionOfRecords[i].Cells[index].Value = (i + 1).ToString();
     }
 
     internal void RenameColumn()
     {
-        var selectedCells = DataGridManager.DataGrid.SelectedCells;
+        int columnId = DataGridManager.SelectedEditableColumnIndex;
+        if (columnId < 0)
+            return;
 
-        if (selectedCells.Count > 0)
+        var renameColumnDialog = new RenameColumnDialog
         {
-            var firstSelectedColumn = selectedCells.Select(sc => sc.Column).FirstOrDefault();
-            var columnId = DataGridManager.DataGrid.Columns.IndexOf(firstSelectedColumn);
-            var renameColumnDialog = new RenameColumnDialog
-            {
-                NewColumnName = firstSelectedColumn.Header.ToString(),
-                Owner = Application.Current.MainWindow
-            };
-            renameColumnDialog.ShowDialog();
-            if (renameColumnDialog.Result == RenameColumnDialog.CustomDialogResult.Confirm)
-                DataGridManager.RenameColumnAt(columnId, renameColumnDialog.NewColumnName);
-        }
-        else
-        {
-            Debug.WriteLine("no selected cells");
-        }
+            NewColumnName = DataGridManager.DataGrid.Columns[columnId].Header?.ToString() ?? string.Empty,
+            Owner = Application.Current.MainWindow
+        };
+        renameColumnDialog.ShowDialog();
+        if (renameColumnDialog.Result == RenameColumnDialog.CustomDialogResult.Confirm)
+            DataGridManager.RenameColumnAt(columnId, renameColumnDialog.NewColumnName);
     }
 
     private void AdjustColumnsRepresentation(object sender, EventArgs e)
