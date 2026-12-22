@@ -1,11 +1,8 @@
 Immediate (This update):
-- Add dialogue option yes/no for button clear all.
 - Maybe instead of having foldable panels, try tabs?
 - The # column should not be able to be removed.
 - When selecting multiple cells in DataGrid, and then switching focus to another element (search box for example), the unfocused selected cell colour are not very visible.
 - The statistics tables on side panel are scrollable and when mouse is on the table, it blocks scrolling the whole panel.
-- Add a confirmation dialogue before clearing all data.
-	- Consider moving the Clear all control somewhere less accessible to prevent accidental use.
 - Default date is today tick in settings.
     - Move it to per csv file settings.
     - Drop down menu with list of columns to which it should apply to.

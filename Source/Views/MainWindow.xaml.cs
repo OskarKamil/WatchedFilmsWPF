@@ -387,7 +387,14 @@ public partial class MainWindow : Window
 
     private void ClearAll(object sender, RoutedEventArgs e)
     {
-        GetCurrentlyOpenedTabWorkingTextFile()?.CollectionOfRecords.DeleteAllRecords();
+        CollectionFile? collection = GetCurrentlyOpenedTabWorkingTextFile();
+        if (collection?.HasAtLeastOneRecord() != true)
+            return;
+
+        MessageBoxResult result = MessageBox.Show(this, "Delete all records in the current collection?",
+            "Clear all", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (result == MessageBoxResult.Yes)
+            collection.CollectionOfRecords.DeleteAllRecords();
     }
 
     private void DEBUG_MakeAllColumnsText(object sender, RoutedEventArgs e)
