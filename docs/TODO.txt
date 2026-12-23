@@ -1,5 +1,4 @@
 Immediate (This update):
-- Drop down lists when clicked and unclicked and then scrolled (mouse hovered too?) will change their values (this should not happen because they are in scrollable panels and accidentally values can be changed)
 
 Upcoming (Next update):
 - Allow creating and renaming custom collection types in File Preferences.
@@ -9,20 +8,16 @@ Upcoming (Next update):
 	- Then it downloads it and replaces the current exe file.
 	- Research if the update pop up should display changelog, or only after successfully updating.
 	- Check current version and check new version. Produce a changelog between versions.
-- Clarify what Save locally does.
-	- Offer it when closing a new, unsaved collection.
 - Prevent very large text files from blocking the application.
 	- Show loading progress and provide a cancel option.
 	- Do not add a cancelled or unsuccessfully loaded file to the restored session, so it is not reopened on the next launch.
 	- Open a new empty collection if loading is cancelled.
 - Support Cut, Copy, Paste and Delete for multiple selected rows.
 - Add Ctrl+W to close the currently selected tab.
-- Hovering a mouse over a button would display a tooltip telling what a button does. For example what open locally or save locally do.
 - Add undo and redo.
 	- Assign Ctrl+Z to undo.
 - Use the Windows accent colour for buttons and other elements.
 	- Centralise accent-colour updates through shared styles or an update helper.
-- Create a custom ModernButton class.
 - Let users choose a rating system, such as a maximum of 4, 5 or 10 stars.
 - Add an editable collection description to the JSON companion.
 	- Display it under File information in the sidebar.
@@ -41,4 +36,3 @@ Future plans:
 	- Keep IDs ordered by watch date; consider a button to rebuild them by date.
 	- For records with the same watch date, store a time to determine their order without displaying that time.
 - Make my own theme and style for displaying dialogue windows like About Window or windows with user interaction with options like yes, no, cancel.
-- Refactor logic for plugins. For example each file save should create a copy for the last 10 saves maybe?

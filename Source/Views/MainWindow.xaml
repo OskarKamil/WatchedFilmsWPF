@@ -316,6 +316,9 @@
                 <Style TargetType="CheckBox">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 </Style>
+                <Style TargetType="ComboBox">
+                    <EventSetter Event="PreviewMouseWheel" Handler="SidebarComboBox_PreviewMouseWheel" />
+                </Style>
             </Grid.Resources>
             <Grid.RowDefinitions>
                 <!-- Only shrink the tabs when 300 pixels would leave less than 75 for statistics. -->

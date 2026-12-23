@@ -211,6 +211,19 @@ public partial class MainWindow : Window
         _isApplyingSettings = false;
     }
 
+    private void SidebarComboBox_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not ComboBox { IsDropDownOpen: false } comboBox)
+            return;
+
+        // A focused, closed ComboBox would change its selection even at the panel's scroll limits.
+        e.Handled = true;
+        FindAncestor<ScrollViewer>(comboBox)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+        {
+            RoutedEvent = MouseWheelEvent
+        });
+    }
+
     private void DelimiterComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_isUpdatingFileInformation && DelimiterComboBox.SelectedValue is string delimiter &&

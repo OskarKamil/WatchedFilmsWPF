@@ -117,6 +117,23 @@ function Invoke-TestMouseWheel([Windows.UIElement]$Target, [int]$Delta) {
     Update-TestLayout
 }
 
+function Assert-ClosedComboBoxWheel([Windows.Controls.ComboBox]$Combo) {
+    $viewer = [WatchedFilmsTracker.Source.Views.MainWindow]::FindAncestor[Windows.Controls.ScrollViewer]($Combo)
+    $selection = $Combo.SelectedIndex
+    # Closing a dropdown leaves keyboard focus on the combo box.
+    [void]$Combo.Focus()
+    $viewer.ScrollToTop()
+    Update-TestLayout
+    Assert-True ($Combo.IsKeyboardFocusWithin -and -not $Combo.IsDropDownOpen) "$($Combo.Name) has focus with its list closed."
+    Invoke-TestMouseWheel $Combo -120
+    $offset = $viewer.VerticalOffset
+    Assert-True ($Combo.SelectedIndex -eq $selection -and $offset -gt 0) "Wheeling down over $($Combo.Name) scrolls the panel and keeps the selection."
+    Invoke-TestMouseWheel $Combo 120
+    Assert-True ($Combo.SelectedIndex -eq $selection -and $viewer.VerticalOffset -lt $offset) "Wheeling up over $($Combo.Name) scrolls the panel and keeps the selection."
+    Invoke-TestMouseWheel $Combo 120
+    Assert-True ($Combo.SelectedIndex -eq $selection) "Wheeling at the top of the panel keeps the $($Combo.Name) selection."
+}
+
 function Assert-StatisticsWheel([Windows.UIElement]$Target, [string]$Description, [bool]$HasOverflow) {
     $inner = [WatchedFilmsTracker.Source.Views.MainWindow]::FindAncestor[Windows.Controls.ScrollViewer]($Target)
     $statistics.Content.ScrollToTop()
@@ -606,6 +623,16 @@ try {
         }
     }
     Assert-True ($information.Content.IsAncestorOf($delimiter) -and $information.Content.IsAncestorOf($jsonCheckBox)) 'File information retains the delimiter and JSON switch.'
+    $window.Show()
+    Pump-Dispatcher
+    Assert-ClosedComboBoxWheel $delimiter
+    $preferences.IsSelected = $true
+    Update-TestLayout
+    foreach ($combo in @($collectionType, $dateFormat, $dateColumn)) {
+        Assert-ClosedComboBoxWheel $combo
+    }
+    $information.IsSelected = $true
+    $window.Hide()
     [void]$newFile.RevertChanges()
     $jsonPathBox.GetBindingExpression([Windows.Controls.TextBox]::TextProperty).UpdateTarget()
     Invoke-WindowHandler 'UpdateFileInformation' @()
