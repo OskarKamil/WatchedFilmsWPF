@@ -100,6 +100,12 @@ internal static class CheckForUpdateService
         return updates;
     }
 
+    // Storage migrations apply to the whole release line, including its development builds.
+    internal static Version? GetVersionNumber(string tag)
+    {
+        return ParseVersion(tag)?.Number;
+    }
+
     private static ReleaseVersion? ParseVersion(string? tag, bool prerelease = false)
     {
         Match match = VersionPattern.Match(tag ?? string.Empty);

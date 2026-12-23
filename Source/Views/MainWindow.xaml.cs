@@ -52,7 +52,8 @@ public partial class MainWindow : Window
 
         //SETTINGS
         SettingsManager.LoadDefaultSettings();
-        SettingsManager.LoadSettingsFromConfigFile();
+        if (SettingsManager.LoadSettingsFromConfigFile() is { } warning)
+            MessageBox.Show(warning, "Program upgrade", MessageBoxButton.OK, MessageBoxImage.Warning);
         ApplyUserSettingsToTheProgram(); // window size, position, last path, other settings
 
         //CHECK UPDATE ON STARTUP

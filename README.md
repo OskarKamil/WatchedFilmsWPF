@@ -62,8 +62,17 @@ folder, then to `Snapshots` inside it. Under **Program Settings → File snapsho
 open the current one or return to the automatic location. When you change locations, you can move the entire old
 folder or leave its contents where they are.
 
-Earlier versions used `MyData` and `filesSnapshot` beside the program. Those folders are left untouched.
-Use **Open file** to access an old collection. Keep its `.metadata.json` companion beside it when moving files manually.
+### Upgrading from 0.14 or earlier
+
+Keep `settings.conf` beside the executable. **If you edited the supplied `ExampleFile.csv`, rename it before
+starting 0.15.** The upgrade deletes that file from the program folder.
+
+On the first launch with older settings, the app renames `MyData` to `MyCollections` and moves `filesSnapshot`
+to `MyCollections\Snapshots`. If only `filesSnapshot` exists, the app renames it to `Snapshots` beside the
+executable. If a name is already taken, the app adds a number to keep both folders. Custom folder names stay
+unchanged. You can change either location in **Program Settings**.
+
+With no `settings.conf`, the app starts as a fresh installation and leaves existing files and folders alone.
 
 ## Dates and column types
 

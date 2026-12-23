@@ -58,7 +58,7 @@ public static class SettingsManager
 {
     public const double MinimumWindowWidth = 860;
     private const int DefaultSnapshotsPerFile = 5;
-    private static readonly Dictionary<string, string> Settings = new();
+    private static Dictionary<string, string> Settings = new();
     private static string ConfigFilepath => Path.Combine(AppContext.BaseDirectory, "settings.conf");
 
     public static NewFileJsonPreference JsonForNewFiles
@@ -219,6 +219,7 @@ public static class SettingsManager
     public static void LoadDefaultSettings()
     {
         Settings.Clear();
+        Settings["program_version"] = ProgramInformation.Version;
         AutoSave = false;
         CollectionsFolder = string.Empty;
         CustomSnapshotsFolder = string.Empty;
@@ -237,11 +238,13 @@ public static class SettingsManager
         WindowWidth = 1024.0;
     }
 
-    public static void LoadSettingsFromConfigFile()
+    /// <returns>A warning if an upgrade needs to be retried on the next launch.</returns>
+    public static string? LoadSettingsFromConfigFile()
     {
         if (File.Exists(ConfigFilepath))
         {
             var lines = File.ReadAllLines(ConfigFilepath);
+            string? previousVersion = null;
             bool? legacyReopenLastFile = null;
             bool hasRestorePreference = false;
             foreach (var line in lines)
@@ -255,6 +258,10 @@ public static class SettingsManager
 
                     switch (key)
                     {
+                        case "program_version":
+                            previousVersion = value;
+                            break;
+
                         case "restore_previous_session":
                             if (bool.TryParse(value, out bool restoreSession))
                             {
@@ -317,8 +324,10 @@ public static class SettingsManager
                         case "window_left":
                         case "window_top":
                         case "window_width":
-                            if (double.TryParse(value, CultureInfo.InvariantCulture, out _))
-                                Settings[key] = value; // Save as string anyway
+                            // 0.14 wrote window dimensions using the local decimal separator.
+                            if (double.TryParse(value.Replace(',', '.'), NumberStyles.Float,
+                                    CultureInfo.InvariantCulture, out double dimension) && double.IsFinite(dimension))
+                                Settings[key] = dimension.ToString(CultureInfo.InvariantCulture);
                             else
                                 Debug.WriteLine($"Invalid double value for {key}: {value}");
                             break;
@@ -364,7 +373,26 @@ public static class SettingsManager
 
             if (!hasRestorePreference && legacyReopenLastFile.HasValue)
                 RestorePreviousSession = legacyReopenLastFile.Value;
+
+            if (ProgramMigration.NeedsUpgrade(previousVersion))
+            {
+                var original = new Dictionary<string, string>(Settings);
+                try
+                {
+                    ProgramMigration.MigrateTo015();
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // Saving preferences or closing the window must not mark a failed migration complete.
+                    Settings = original;
+                    Settings["program_version"] = previousVersion ?? string.Empty;
+                    return $"Could not finish upgrading the program files. The upgrade will be retried " +
+                           $"on the next startup.\n\n{exception.Message}";
+                }
+            }
         }
+
+        return null;
     }
 
     public static void SaveToConfFile()
@@ -390,7 +418,8 @@ public static class SettingsManager
 
     private static string CleanKey(string key)
     {
-        return key.Trim().ToLowerInvariant().Replace(" ", "_");
+        // 0.14 used PascalCase keys such as LastPath and CheckUpdateOnStartup.
+        return JsonNamingPolicy.SnakeCaseLower.ConvertName(key.Trim());
     }
 
     private static IReadOnlyList<string> NormalizeSessionPaths(IEnumerable<string> paths)

@@ -85,7 +85,24 @@ parent directory on first use. Saving a collection there uses Save As semantics 
 If a destination changes, the user can leave files in place, move the entire old folder or cancel. Moves require
 a new destination. They include subfolders and companions. Moved collections retain their open tabs, pending
 edits, saved session paths and snapshot histories. Moving across drives copies the tree before removing originals.
-The app leaves legacy `MyData` and `filesSnapshot` directories alone.
+
+### Upgrading storage from 0.14
+
+`settings.conf` remains a plain-text file of key/value pairs. Each save includes the release string from
+`ProgramInformation.Version` in `program_version`. A missing config means a fresh installation. An existing config
+with no version, a blank version or a numeric release below 0.15 triggers `ProgramMigration.MigrateTo015` before
+the window applies settings or restores tabs. All 0.15 builds, including snapshots and betas, skip this step.
+The reader accepts 0.14 PascalCase preference names and decimal commas in window dimensions.
+
+The migration looks for the original `MyData` and `filesSnapshot` directories beside the executable. It moves
+`filesSnapshot` into `MyData` as `Snapshots`, then renames `MyData` to `MyCollections`. It saves the new
+`collections_folder` and leaves `custom_snapshots_folder` empty for automatic storage. Without `MyData`, the
+renamed `Snapshots` stays beside the executable as a custom location. Name conflicts get numbered suffixes.
+Directory links stay in place. Session paths and per-file snapshot histories follow the renames.
+
+Only the program-level `ExampleFile.csv` is deleted. The migration saves the new settings immediately. If an
+operation fails, the app attempts to undo the folder moves in reverse order, warns the user and keeps the old
+version marker so the next launch retries the upgrade.
 
 ## File snapshots
 
@@ -173,6 +190,7 @@ pwsh -NoProfile -STA -File Verification/VerifyDelimiters.ps1
 pwsh -NoProfile -STA -File Verification/VerifyFilePreferences.ps1
 pwsh -NoProfile -STA -File Verification/VerifyFileSnapshots.ps1
 pwsh -NoProfile -STA -File Verification/VerifyStorageFolders.ps1
+pwsh -NoProfile -STA -File Verification/VerifyProgramMigration.ps1
 pwsh -NoProfile -STA -File Verification/VerifyMainWindow.ps1
 pwsh -NoProfile -STA -File Verification/VerifyCompanionLifecycle.ps1
 pwsh -NoProfile -STA -File Verification/VerifySessionLifecycle.ps1

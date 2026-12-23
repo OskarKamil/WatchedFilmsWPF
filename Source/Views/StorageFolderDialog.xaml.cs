@@ -17,7 +17,7 @@ public partial class StorageFolderDialog : Window
             ? "No collections folder is set. Choose a name and location."
             : $"Choose a name for your {(collections ? "collections" : "snapshots")} folder, then select its parent folder.";
         FolderNameTextBox.Text = current.Length > 0 ? Path.GetFileName(current)
-            : collections ? "MyCollections" : "Snapshots";
+            : collections ? StorageFolders.DefaultCollectionsName : StorageFolders.DefaultSnapshotsName;
         FolderNameTextBox.SelectAll();
         FolderNameTextBox.Focus();
     }

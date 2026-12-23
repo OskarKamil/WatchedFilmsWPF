@@ -6,6 +6,9 @@ namespace WatchedFilmsTracker.Source.Managers;
 /// <summary>An empty override follows the collections folder or the Windows Documents folder.</summary>
 internal sealed record StorageFolders(string Collections, string CustomSnapshots)
 {
+    public const string DefaultCollectionsName = "MyCollections";
+    public const string DefaultSnapshotsName = "Snapshots";
+
     public static StorageFolders Current =>
         new(SettingsManager.CollectionsFolder, SettingsManager.CustomSnapshotsFolder);
 
@@ -24,7 +27,7 @@ internal sealed record StorageFolders(string Collections, string CustomSnapshots
     public string Snapshots => CustomSnapshots.Length > 0
         ? CustomSnapshots
         : Path.Combine(Collections.Length > 0 ? Collections : Path.Combine(Documents, "WatchedFilmsTracker"),
-            "Snapshots");
+            DefaultSnapshotsName);
 
     public static bool Same(string? first, string? second)
     {

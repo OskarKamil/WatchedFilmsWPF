@@ -403,6 +403,10 @@ FodyWeavers.xsd
 /MyFilms.csv
 /MyData/
 /filesSnapshot/
+/MyCollections/
+/MyCollections ([0-9]*)/
+/Snapshots/
+/Snapshots ([0-9]*)/
 /*.metadata.json
 
 # Share this portable, credential-free folder profile; other profiles remain ignored

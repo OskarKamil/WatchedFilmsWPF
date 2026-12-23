@@ -1,17 +1,7 @@
 Immediate (This update):
-- Clean up files after update from 0.14.0 to 0.15.0
-    - Inspect files for older version 0.14.0
-        - Inspect folder myData, filesSnapshot
-    - A way to detect previous program version
-        - Include a program version in the settings.conf file
-        - Check config scheme version? Prior to 0.15.0 it was plain config file. Now it's in JSON format with application and scheme version??
-        - If no config it means the program was never run thus never created any files or folders.
-    - Delete previous files or folder and clean up
-        - Clean-up filesSnapshot or MyFiles folder which can store collections within program folder
-	        exmaplefile.csv should be removed
-	    - In the code, shall we create a class that is responsible for transitioning from older version to a newer one?
-	        - Shall we create a method called something along the lines 0.14 to 0.15?
 - Previously right-click on a record would show a context menu that would lead to Google Search, and it would take the film title and release year. Now I've made it more generic so need to think how to re-implement it.
+    - Selecting a cell and right-clicking should show option to search the Google as it was in the past. I think the code still exists somewhere for this but have been commented out?
+        - User can select multiple cells, it should still prompt to search google. For example user can select cell from title and cell from year, that way the user can search the title and release year.
 - Release Year column when new file is created from a default examples, its column type is String instead of Date.
 - Drop down lists when clicked and unclicked and then scrolled (mouse hovered too?) will change their values (this should not happen because they are in scrollable panels and accidentally values can be changed)
 
