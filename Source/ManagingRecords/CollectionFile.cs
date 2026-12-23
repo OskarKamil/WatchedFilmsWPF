@@ -168,7 +168,7 @@ public class CollectionFile
 
     private DataGrid CreateGridInTheUi()
     {
-        (Grid Container, DataGrid RecordsGrid) view = CollectionGridFactory.Create();
+        var view = CollectionGridFactory.Create(() => GetDataGridManager().GetSelectedText());
         Grid = view.Container;
         return view.RecordsGrid;
     }

@@ -31,6 +31,20 @@ function Select-FirstCell($Collection, [int]$ColumnIndex = 0) {
     $grid.SelectedCells.Add([Windows.Controls.DataGridCellInfo]::new($record, $grid.Columns[$ColumnIndex]))
 }
 
+function Get-CellSearchItem($Grid, [int]$ColumnIndex) {
+    $content = $Grid.Columns[$ColumnIndex].GetCellContent($Grid.Items[0])
+    $cell = [WatchedFilmsTracker.Source.Views.MainWindow]::FindAncestor[Windows.Controls.DataGridCell]($content)
+    # Let WPF handle the right-click selection before opening the menu, without launching a browser.
+    $opening = [Activator]::CreateInstance([Windows.Controls.ContextMenuEventArgs],
+        [Reflection.BindingFlags]'Instance,NonPublic', $null, @($content, $true, 1.0, 1.0), $null)
+    $content.RaiseEvent($opening)
+    $menu = $cell.ContextMenu
+    $menu.PlacementTarget = $cell
+    $menu.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.ContextMenu]::OpenedEvent))
+    $menu.ClearValue([Windows.Controls.ContextMenu]::PlacementTargetProperty)
+    return $menu.Items[0]
+}
+
 function Pump-Dispatcher([int]$Milliseconds = 20) {
     $frame = [Windows.Threading.DispatcherFrame]::new()
     $timer = [Windows.Threading.DispatcherTimer]::new()
@@ -437,12 +451,44 @@ try {
     $today.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.CheckBox]::ClickEvent))
     $dateColumn.SelectedIndex = 2
     $records = $newFile.CollectionOfRecords
+    $grid = $newFile.DataGrid
+    $records.AddRecordFromText("  Café & C++ #1  `t  `tFilm`t2026", "`t")
+    Update-TestLayout
+    Select-FirstCell $newFile 4
+    $item = Get-CellSearchItem $grid 4
+    Assert-True ($item.Header -eq 'Search Google' -and $item.IsEnabled -and
+        $item.CommandParameter -ceq 'https://www.google.com/search?q=2026') 'One selected cell offers a Google search for just its value.'
+    Select-FirstCell $newFile 1
+    $item = Get-CellSearchItem $grid 1
+    $title = 'Caf%C3%A9%20%26%20C%2B%2B%20%231'
+    Assert-True ($grid.SelectedCells.Count -eq 2 -and $item.CommandParameter -ceq "https://www.google.com/search?q=${title}%202026") 'Right-clicking either selected cell preserves the selection and combines the encoded title and year.'
+    Select-FirstCell $newFile 0
+    Select-FirstCell $newFile 2
+    $grid.Columns[4].DisplayIndex = 1
+    $item = Get-CellSearchItem $grid 4
+    Assert-True ($item.CommandParameter -ceq "https://www.google.com/search?q=2026%20$title") 'Search follows displayed columns and skips generated numbers and whitespace.'
+    $grid.Columns[4].DisplayIndex = 4
+    $item = Get-CellSearchItem $grid 5
+    Assert-True ($grid.SelectedCells.Count -eq 1 -and $grid.SelectedCells[0].Column -eq $grid.Columns[5] -and
+        -not $item.IsEnabled -and $null -eq $item.CommandParameter) 'Right-clicking a blank cell outside the selection cannot reuse the previous query.'
+    $grid.CurrentCell = $grid.SelectedCells[0]
+    [void]$grid.BeginEdit()
+    $editor = $grid.Columns[5].GetCellContent($grid.Items[0])
+    Assert-True ($editor -is [Windows.Controls.TextBox] -and $null -eq $editor.Parent.ContextMenu) 'Editing a cell keeps its normal text menu.'
+    [void]$grid.CancelEdit()
+    $records.DeleteAllRecords()
+
     $records.AddRecordFromText("A`t02/03/2025`t02/03/2025`t`t`t29/02/2024", "`t")
     $records.AddRecordFromText("B`t03/02/2025`t`t`t`t31/02/2025", "`t")
-    $grid = $newFile.DataGrid
     $grid.Items.SortDescriptions.Add([ComponentModel.SortDescription]::new($grid.Columns[2].SortMemberPath, 'Ascending'))
     Assert-True ($grid.Items[0].Cells[1].Value -eq 'B' -and $grid.Items[0].Cells[2].CellDataType -eq 'Date' -and
         $dateFormat.IsEnabled -and $newFile.HasUnsavedChanges) 'Selecting a column sets its type to Date and enables chronological sorting with autofill off.'
+    Update-TestLayout
+    Select-FirstCell $newFile 1
+    $grid.SelectedCells.Add([Windows.Controls.DataGridCellInfo]::new($grid.Items[0], $grid.Columns[1]))
+    $item = Get-CellSearchItem $grid 1
+    Assert-True ($item.CommandParameter -ceq 'https://www.google.com/search?q=B%20A') 'Google search follows the visible sort order across rows.'
+    $grid.SelectedCells.Clear()
     $rows = $newFile.GetObservableCollectionOfRecords()
     $preview = Set-TestDateFormat 'MM/dd/yyyy' 'Close'
     Assert-True ($preview.Question.Contains('3 existing dates') -and $preview.Unmatched.Contains('1 value') -and
@@ -575,6 +621,11 @@ try {
     Assert-True ($jsonPathBox.Text -eq $jsonPath) 'File information shows the exact copyable companion path.'
     Assert-True ($jsonPathBox.Parent -is [Windows.Controls.GroupBox] -and $jsonPathBox.BorderThickness.Left -gt 0) 'The JSON path uses the same bordered read-only textbox style as the file path.'
     $currentFile = $window.CurrentWorkingFile()
+    Update-TestLayout
+    $item = Get-CellSearchItem $currentFile.DataGrid 1
+    Assert-True ($item.CommandParameter -ceq 'https://www.google.com/search?q=Example' -and
+        -not $currentFile.HasUnsavedChanges) 'The search uses the clicked CSV field named # and leaves the file clean.'
+    $currentFile.DataGrid.SelectedCells.Clear()
     $save = $window.FindName('buttonSave')
     $revert = $window.FindName('buttonRevertChanges')
     $newFile.CollectionOfRecords.AddRecordFromText('1', "`t")

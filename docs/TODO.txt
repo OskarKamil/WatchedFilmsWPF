@@ -1,8 +1,4 @@
 Immediate (This update):
-- Previously right-click on a record would show a context menu that would lead to Google Search, and it would take the film title and release year. Now I've made it more generic so need to think how to re-implement it.
-    - Selecting a cell and right-clicking should show option to search the Google as it was in the past. I think the code still exists somewhere for this but have been commented out?
-        - User can select multiple cells, it should still prompt to search google. For example user can select cell from title and cell from year, that way the user can search the title and release year.
-- Release Year column when new file is created from a default examples, its column type is String instead of Date.
 - Drop down lists when clicked and unclicked and then scrolled (mouse hovered too?) will change their values (this should not happen because they are in scrollable panels and accidentally values can be changed)
 
 Upcoming (Next update):
@@ -39,7 +35,6 @@ Future plans:
 - Colour cells according to their changes.
 	- New cells green, modified cells blue and removed cells red.
 - Add an IMDb link field to film records.
-- Restore the row context-menu action for searching the web.
 - Import film details when a web-search result or film-page link is entered as the English title.
 	- Support IMDb and other film sites.
 - Add controls to move records up or down and update their IDs.

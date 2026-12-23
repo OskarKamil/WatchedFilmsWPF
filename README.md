@@ -24,6 +24,9 @@ Parts of this app were developed with AI assistance.
 - **Statistics:** Access simple statistics such as average rating per film and films watched per day or week.
 - **Sorting:** Sort films by title, release year, watch date, personal rating, or comments for better organisation.
 - **Search:** Utilise the search bar to effortlessly find a film by title, release year, or any other film detail.
+- **Google search** opens the selected values in your default browser. Ctrl-click cells such as a title and release
+  year, then right-click any selected cell and choose **Search Google**. The search combines values in display order
+  and skips blank cells and generated row numbers.
 - **Portable settings:** Keep `settings.conf` beside the executable and choose where to store collections.
 
 Collection metadata and saved SQL statistics use a JSON companion file.

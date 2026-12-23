@@ -39,6 +39,25 @@ public class DataGridManager(DataGrid dataGrid, ObservableCollection<RecordModel
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    internal string GetSelectedText()
+    {
+        var selected = DataGrid.SelectedCells.ToLookup(cell => cell.Item, cell => cell.Column);
+        // Most searches use a single row. Only walk the sorted view for multi-row selections.
+        IEnumerable<RecordModel> rows = selected.Count == 1 && selected.First().Key is RecordModel row
+            ? [row]
+            : DataGrid.Items.OfType<RecordModel>().Where(selected.Contains);
+
+        // Read in display order, but use the original column index to find each stored value.
+        var values = from record in rows
+            from column in selected[record].OrderBy(column => column.DisplayIndex)
+            let index = DataGrid.Columns.IndexOf(column)
+            where CanEditColumn(index) && index < record.Cells.Count
+            let value = record.Cells[index].Value.Trim()
+            where value.Length > 0
+            select value;
+        return string.Join(" ", values);
+    }
+
     /// <summary>
     ///     Raised when column structure, name or data type changes.
     /// </summary>
