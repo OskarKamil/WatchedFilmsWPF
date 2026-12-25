@@ -55,15 +55,18 @@ the side menu
 
 ## Collections and snapshots
 
-Choose **Program Settings → Collections → Choose folder** or use **Save to collections folder** for the first time.
-Keep the suggested name `MyCollections` or enter your own. The folder picker opens in Documents. Select the parent
-folder, such as Documents, to create `Documents\MyCollections`. You can also use **Open file**, **Save** and **Save as**
-without setting up a collections folder.
+Under **Program Settings**, use **Choose folder** to select or create a directory in the Windows folder picker.
+Collections and snapshots use separate folders.
 
-Snapshots work immediately. They go to `Documents\WatchedFilmsTracker\Snapshots` until you choose a collections
-folder, then to `Snapshots` inside it. Under **Program Settings → File snapshots**, choose a separate folder,
-open the current one or return to the automatic location. When you change locations, you can move the entire old
-folder or leave its contents where they are.
+- **Collections** starts unset. The collections shortcuts open the picker on first use. **Restore default**
+  selects `MyCollections` beside the executable. **Open file**, **Save** and **Save as** work with any location.
+- **File snapshots** stores backups in `Snapshots` beside the executable. **Restore default** returns to that
+  location. Keep this folder when replacing the program, or choose a separate backup location.
+
+When the old folder has files, the app offers to move them, including files in subfolders. Choose **No** to
+switch folders and leave the files in place, or **Cancel** to keep the current setting. If a filename is taken,
+the app numbers the incoming file and its companion together, for example `Films (2).csv` and
+`Films (2).metadata.json`.
 
 ### Upgrading from 0.14 or earlier
 
@@ -71,10 +74,9 @@ Keep `settings.conf` beside the executable to preserve your preferences. The upg
 and `ReadMe.txt` from the program folder, even if you unpacked 0.14 and never ran it. **Rename these files
 before starting 0.15 if you want to keep them.** Files with the same names inside collections are preserved.
 
-The upgrade renames `MyData` to `MyCollections` and moves `filesSnapshot`
-to `MyCollections\Snapshots`. If only `filesSnapshot` exists, the app renames it to `Snapshots` beside the
-executable. If a name is already taken, the app adds a number to keep both folders. Custom folder names stay
-unchanged. You can change either location in **Program Settings**.
+The upgrade renames `MyData` to `MyCollections` and `filesSnapshot` to `Snapshots`. Both folders stay beside
+the executable. If a name is already taken, the app adds a number to keep both folders. Custom folder names
+stay unchanged. You can change either location in **Program Settings**.
 
 If `settings.conf` is missing, the app runs the upgrade when it finds any of these old files or folders
 beside the executable. Otherwise it starts as a fresh installation.

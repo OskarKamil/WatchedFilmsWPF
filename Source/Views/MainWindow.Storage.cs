@@ -10,85 +10,87 @@ namespace WatchedFilmsTracker.Source.Views;
 
 public partial class MainWindow
 {
+    internal Func<OpenFolderDialog, Window, bool?> ShowFolderPicker { get; init; } =
+        (picker, owner) => picker.ShowDialog(owner);
+
+    internal Func<Window, string, MessageBoxResult> ConfirmMove { get; init; } = (owner, message) =>
+        MessageBox.Show(owner, message, "Move files?", MessageBoxButton.YesNoCancel, MessageBoxImage.Question,
+            MessageBoxResult.Cancel);
+
     private void RefreshFolderSettings()
     {
         var folders = StorageFolders.Current;
         bool configured = folders.Collections.Length > 0;
         CollectionsFolderText.Text = configured ? folders.Collections : "No collections folder selected";
         OpenCollectionsFolderButton.IsEnabled = configured;
+        RestoreCollectionsFolderButton.IsEnabled =
+            !StorageFolders.Same(folders.Collections, StorageFolders.DefaultCollections);
         SnapshotsFolderText.Text = folders.Snapshots;
-        bool automatic = folders.CustomSnapshots.Length == 0;
-        SnapshotsLocationLabel.Text = !automatic
-            ? "Custom location"
-            : configured
-                ? "Automatic location in your collections folder"
-                : "Automatic location in Documents";
-        AutomaticSnapshotsButton.Visibility = automatic ? Visibility.Collapsed : Visibility.Visible;
+        RestoreSnapshotsFolderButton.IsEnabled =
+            !StorageFolders.Same(folders.Snapshots, StorageFolders.DefaultSnapshots);
     }
 
     private void ChooseCollectionsFolder_Click(object sender, RoutedEventArgs e)
     {
-        RunFolderAction(() => ChooseStorageFolder(true));
+        RunFolderAction(() => ChooseFolder(true));
     }
 
     private void ChooseSnapshotsFolder_Click(object sender, RoutedEventArgs e)
     {
-        RunFolderAction(() => ChooseStorageFolder(false));
+        RunFolderAction(() => ChooseFolder(false));
     }
 
-    private void AutomaticSnapshots_Click(object sender, RoutedEventArgs e)
+    private void RestoreCollectionsFolder_Click(object sender, RoutedEventArgs e)
+    {
+        RunFolderAction(() =>
+            ChangeFolders(StorageFolders.Current with { Collections = StorageFolders.DefaultCollections }));
+    }
+
+    private void RestoreSnapshotsFolder_Click(object sender, RoutedEventArgs e)
     {
         RunFolderAction(() => ChangeFolders(StorageFolders.Current with { CustomSnapshots = string.Empty }));
     }
 
-    private bool ChooseStorageFolder(bool collections)
+    private bool ChooseFolder(bool collections)
     {
-        var dialog = new StorageFolderDialog(collections) { Owner = this };
-        if (dialog.ShowDialog() != true)
+        var current = StorageFolders.Current;
+        string initial = collections ? current.Collections : current.Snapshots;
+        var picker = new OpenFolderDialog
+        {
+            Title = collections ? "Choose collections folder" : "Choose snapshots folder",
+            InitialDirectory = Directory.Exists(initial)
+                ? initial
+                : collections
+                    ? StorageFolders.Documents
+                    : AppContext.BaseDirectory
+        };
+        if (ShowFolderPicker(picker, this) != true)
             return false;
 
-        var current = StorageFolders.Current;
-        if (StorageFolders.Same(dialog.SelectedFolder, collections ? current.Collections : current.CustomSnapshots))
-        {
-            // Re-selecting a missing location explicitly requests its recreation.
-            Directory.CreateDirectory(dialog.SelectedFolder);
+        string folder = Path.TrimEndingDirectorySeparator(picker.FolderName);
+        if (StorageFolders.Same(folder, initial))
             return true;
-        }
 
         return ChangeFolders(collections
-            ? current with { Collections = dialog.SelectedFolder }
-            : current with { CustomSnapshots = dialog.SelectedFolder });
+            ? current with { Collections = folder }
+            : current with { CustomSnapshots = folder });
     }
 
     private bool ChangeFolders(StorageFolders next)
     {
+        next.Validate();
         var previous = StorageFolders.Current;
-        bool collectionsChanged = !StorageFolders.Same(previous.Collections, next.Collections);
-        string destination = collectionsChanged ? next.Collections : next.Snapshots;
         bool move = false;
         var proposed = next.ProposedMove(previous);
-        if (proposed != null && !Path.Exists(proposed.Destination))
+        if (proposed != null && proposed.CanMoveFiles())
         {
-            var choice = MessageBox.Show(this,
-                $"Move the entire folder and everything inside it?\n\nFrom\n{proposed.Source}\n\nTo\n{proposed.Destination}" +
-                "\n\nChoose No to leave the existing files in place and use the new location going forward.",
-                "Move existing folder?", MessageBoxButton.YesNoCancel, MessageBoxImage.Question,
-                MessageBoxResult.Cancel);
-            if (choice == MessageBoxResult.Cancel)
+            var choice = ConfirmMove(this, "Move all files, including files in subfolders, to the new location?" +
+                                           $"\n\nFrom\n{proposed.Source}\n\nTo\n{proposed.Destination}" +
+                                           "\n\nIf a name is taken, the incoming file gets a number such as (2)." +
+                                           "\n\nChoose No to use the new folder and leave the files where they are.");
+            if (choice is not (MessageBoxResult.Yes or MessageBoxResult.No))
                 return false;
             move = choice == MessageBoxResult.Yes;
-        }
-
-        if (!move && Directory.Exists(destination) &&
-            (collectionsChanged || !StorageFolders.Same(previous.Snapshots, destination)))
-        {
-            string message = $"Use this existing folder?\n\n{destination}";
-            if (proposed != null)
-                message +=
-                    "\n\nThe old files will stay where they are. Choose a new folder name to move them together.";
-            if (MessageBox.Show(this, message, "Use existing folder?", MessageBoxButton.YesNo,
-                    MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
-                return false;
         }
 
         try
@@ -108,7 +110,7 @@ public partial class MainWindow
     {
         RunFolderAction(() =>
         {
-            if (SettingsManager.CollectionsFolder.Length == 0 && !ChooseStorageFolder(true))
+            if (SettingsManager.CollectionsFolder.Length == 0 && !ChooseFolder(true))
                 return;
 
             string folder = SettingsManager.CollectionsFolder;

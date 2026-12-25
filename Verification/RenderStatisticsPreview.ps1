@@ -142,8 +142,6 @@ try {
     Save-Visual $window.Content 1230 (Join-Path $OutputDirectory 'main-window-preview.png') 760
     $window.FindName('SettingsTab').IsSelected = $true
     Save-Visual $window.Content 1008 (Join-Path $OutputDirectory 'settings-preview.png') 661
-    $folderDialog = [WatchedFilmsTracker.Source.Views.StorageFolderDialog]::new($true)
-    Save-Visual $folderDialog.Content 414 (Join-Path $OutputDirectory 'collections-dialog-preview.png')
     $window.FindName('SettingsScrollViewer').ScrollToVerticalOffset(124)
     Save-Visual $window.Content 1600 (Join-Path $OutputDirectory 'storage-settings-preview.png') 760
     $window.FindName('FilePreferencesTab').IsSelected = $true

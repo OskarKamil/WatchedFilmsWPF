@@ -522,10 +522,15 @@
                                                  TextWrapping="Wrap" Padding="4,2" MaxHeight="70"
                                                  VerticalScrollBarVisibility="Auto" />
                                         <WrapPanel Margin="0,5,0,2">
-                                            <Button Content="Choose folder…" Padding="8,3" Margin="0,0,6,0"
+                                            <Button x:Name="ChooseCollectionsFolderButton" Content="Choose folder…"
+                                                    Padding="8,3" Margin="0,0,6,0"
                                                     Click="ChooseCollectionsFolder_Click" />
                                             <Button x:Name="OpenCollectionsFolderButton" Content="Open folder"
                                                     Padding="8,3" Click="OpenLocalFolderButton_Click" />
+                                            <Button x:Name="RestoreCollectionsFolderButton" Content="Restore default"
+                                                    Padding="8,3" Margin="6,0,0,0"
+                                                    ToolTip="Use MyCollections beside the program"
+                                                    Click="RestoreCollectionsFolder_Click" />
                                         </WrapPanel>
                                     </StackPanel>
                                 </GroupBox>
@@ -546,20 +551,21 @@
                                                    Target="{Binding ElementName=SnapshotsPerFileTextBox}"
                                                    VerticalAlignment="Center" />
                                         </DockPanel>
-                                        <TextBlock x:Name="SnapshotsLocationLabel" Margin="0,6,0,3" />
-                                        <TextBox x:Name="SnapshotsFolderText" IsReadOnly="True"
+                                        <TextBox x:Name="SnapshotsFolderText" IsReadOnly="True" Margin="0,6,0,0"
                                                  AutomationProperties.Name="Snapshots folder"
                                                  TextWrapping="Wrap" Padding="4,2" MaxHeight="70"
                                                  VerticalScrollBarVisibility="Auto" />
                                         <WrapPanel Margin="0,5,0,2">
-                                            <Button Content="Choose folder…" Padding="8,3" Margin="0,0,6,0"
+                                            <Button x:Name="ChooseSnapshotsFolderButton" Content="Choose folder…"
+                                                    Padding="8,3" Margin="0,0,6,0"
                                                     Click="ChooseSnapshotsFolder_Click" />
                                             <Button Content="Open folder" Padding="8,3"
                                                     Click="OpenSnapshotsFolder_Click" />
+                                            <Button x:Name="RestoreSnapshotsFolderButton" Content="Restore default"
+                                                    Padding="8,3" Margin="6,0,0,0"
+                                                    ToolTip="Use Snapshots beside the program"
+                                                    Click="RestoreSnapshotsFolder_Click" />
                                         </WrapPanel>
-                                        <Button x:Name="AutomaticSnapshotsButton" Content="Use automatic location"
-                                                Padding="8,3" HorizontalAlignment="Left" Margin="0,3,0,2"
-                                                Click="AutomaticSnapshots_Click" />
                                     </StackPanel>
                                 </GroupBox>
                                 <GroupBox>

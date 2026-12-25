@@ -88,7 +88,7 @@ public static class SettingsManager
         set => Settings["collections_folder"] = value;
     }
 
-    // Empty means the location follows the collections folder, including on first setup.
+    // Empty keeps snapshots beside the executable, even if the program is moved.
     public static string CustomSnapshotsFolder
     {
         get => Settings.GetValueOrDefault("custom_snapshots_folder", string.Empty);
@@ -382,8 +382,7 @@ public static class SettingsManager
         var original = new Dictionary<string, string>(Settings);
         try
         {
-            ProgramMigration.MigrateTo015();
-            return null;
+            return ProgramMigration.MigrateTo015();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

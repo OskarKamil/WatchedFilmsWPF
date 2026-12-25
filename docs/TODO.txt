@@ -1,4 +1,11 @@
 Immediate (This update):
+- Bugs to fix
+- Prepare for release
+    - Make a screenshot of 0.15.0 and update readme with this new screenshot.
+        - Add another screenshot showing it supports JSON metadata.
+    - Create a changelog saying what's new in this version.
+    - Check the list of tags. Why all of them point to the same commit? Research what tags are how to use them properly. Fix them.
+    - Research how to merge or make release. Check what to do in my situation and my project. Move branch, merge, make tag, make commit and bump version?
 
 Upcoming (Next update):
 - Allow creating and renaming custom collection types in File Preferences.
@@ -8,6 +15,8 @@ Upcoming (Next update):
 	- Then it downloads it and replaces the current exe file.
 	- Research if the update pop up should display changelog, or only after successfully updating.
 	- Check current version and check new version. Produce a changelog between versions.
+	- In that case, is it better to embed dll libraries like DuckDB into the exe file, or as separate file?
+	    - When update happens, is it better to update dll files to or what's the best way?
 - Prevent very large text files from blocking the application.
 	- Show loading progress and provide a cancel option.
 	- Do not add a cancelled or unsuccessfully loaded file to the restored session, so it is not reopened on the next launch.

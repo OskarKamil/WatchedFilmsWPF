@@ -56,7 +56,8 @@ try {
     [void][IO.Directory]::CreateDirectory((Join-Path $noConfig 'filesSnapshot'))
     Read-TestSettings
     Assert-True ($settings::CollectionsFolder -eq (Join-Path $noConfig 'MyCollections') -and
-        [IO.Directory]::Exists((Join-Path $noConfig 'MyCollections\Snapshots'))) 'Legacy folders also migrate without settings or bundled files.'
+        [IO.Directory]::Exists((Join-Path $noConfig 'Snapshots')) -and
+        -not [IO.Directory]::Exists((Join-Path $noConfig 'MyCollections\Snapshots'))) 'Legacy folders become siblings even without settings or bundled files.'
 
     $program = [IO.Directory]::CreateDirectory((Join-Path $root 'program')).FullName
     [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $program)
@@ -66,7 +67,7 @@ try {
     $legacyCollections = [IO.Directory]::CreateDirectory((Join-Path $program 'MyData')).FullName
     $snapshots = [IO.Directory]::CreateDirectory((Join-Path $program 'filesSnapshot')).FullName
     $collections = Join-Path $program 'MyCollections'
-    $destination = Join-Path $collections 'Snapshots'
+    $destination = Join-Path $program 'Snapshots'
     $legacyCollection = Join-Path $legacyCollections 'ExampleFile.csv'
     $collection = Join-Path $collections 'ExampleFile.csv'
     [IO.File]::WriteAllText($legacyCollection, 'collection')
@@ -80,6 +81,9 @@ try {
     $oldHistory = $historyFolder.Invoke($null, @([string]$snapshots, [string]$legacyCollection))
     [void][IO.Directory]::CreateDirectory($oldHistory)
     [IO.File]::WriteAllText((Join-Path $oldHistory 'snapshot.csv'), 'history')
+    $existingHistory = $historyFolder.Invoke($null, @([string]$snapshots, [string]$collection))
+    [void][IO.Directory]::CreateDirectory($existingHistory)
+    [IO.File]::WriteAllText((Join-Path $existingHistory 'snapshot.csv'), 'existing history')
 
     [IO.File]::WriteAllLines($config, [string[]]@('AutoSave = True', 'ScrollLastPosition = False',
         'WindowWidth = 1080,5', "LastPath = $legacyCollection"))
@@ -87,14 +91,17 @@ try {
     $lines = [IO.File]::ReadAllLines($config)
     Assert-True ($settings::CollectionsFolder -eq $collections -and $folders::Current.Snapshots -eq $destination -and
         $lines -ccontains "program_version = $version" -and $lines -contains "collections_folder = $collections" -and
-        $lines -contains 'custom_snapshots_folder = ' -and $settings::CustomSnapshotsFolder -eq '') 'The upgrade persists MyCollections with automatic Snapshots.'
+        $lines -contains 'custom_snapshots_folder = ' -and $settings::CustomSnapshotsFolder -eq '') 'The upgrade keeps the default snapshot location relative to the program.'
     Assert-True (-not [IO.Directory]::Exists($legacyCollections) -and [IO.File]::Exists($collection) -and
         [IO.File]::Exists((Join-Path $collections 'ExampleFile.metadata.json'))) 'MyData is renamed to MyCollections with its files and companions.'
     Assert-True (-not [IO.Directory]::Exists($snapshots) -and
         [IO.File]::ReadAllText((Join-Path $destination 'snapshot_20241107_121314.txt')) -ceq 'old snapshot' -and
-        [IO.File]::ReadAllText((Join-Path $destination 'nested\notes.txt')) -ceq 'nested content') 'filesSnapshot moves intact to MyCollections\Snapshots.'
+        [IO.File]::ReadAllText((Join-Path $destination 'nested\notes.txt')) -ceq 'nested content' -and
+        -not [IO.Directory]::Exists((Join-Path $collections 'Snapshots'))) 'filesSnapshot becomes Snapshots beside MyCollections and retains its contents.'
     $newHistory = $historyFolder.Invoke($null, @([string]$destination, [string]$collection))
-    Assert-True ([IO.File]::ReadAllText((Join-Path $newHistory 'snapshot.csv')) -ceq 'history') 'Per-file snapshot history follows the renamed collection path.'
+    Assert-True ([IO.File]::ReadAllText((Join-Path $newHistory 'snapshot.csv')) -ceq 'existing history' -and
+        [IO.File]::ReadAllText((Join-Path $newHistory 'snapshot (2).csv')) -ceq 'history' -and
+        -not [IO.Directory]::Exists((Join-Path $destination ([IO.Path]::GetFileName($oldHistory))))) 'Per-file history follows the renamed collection path and preserves matching backups.'
     Assert-True (-not [IO.File]::Exists($example) -and -not [IO.File]::Exists($readme) -and
         [IO.File]::ReadAllText($collection) -ceq 'collection' -and
         [IO.File]::ReadAllText((Join-Path $collections 'ReadMe.txt')) -ceq 'collection notes' -and
@@ -135,12 +142,14 @@ try {
     } finally { $lock.Dispose() }
     Assert-True ($warning -and [IO.File]::Exists($history) -and $settings::CollectionsFolder -eq '' -and
         [IO.Directory]::Exists($occupied) -and -not [IO.Directory]::Exists("$collections (2)") -and
+        -not [IO.Directory]::Exists("$destination (2)") -and
         $settings::LastPath -eq $history) 'A failed config replacement rolls back both folder renames and settings.'
     $settings::SaveToConfFile()
     Assert-True ([IO.File]::ReadAllLines($config) -contains 'program_version = 0.14.0') 'A normal save after failure leaves the upgrade pending.'
     Read-TestSettings
     $moved = $folders::Current.Snapshots
-    Assert-True ($settings::CollectionsFolder -eq "$collections (2)" -and $moved -eq (Join-Path "$collections (2)" 'Snapshots (2)') -and
+    Assert-True ($settings::CollectionsFolder -eq "$collections (2)" -and $moved -eq "$destination (2)" -and
+        $settings::CustomSnapshotsFolder -eq $moved -and
         [IO.File]::ReadAllText((Join-Path "$collections (2)" 'Snapshots\keep.txt')) -ceq 'already here' -and
         [IO.File]::ReadAllText((Join-Path $destination 'nested\notes.txt')) -ceq 'nested content' -and
         $settings::LastPath -eq (Join-Path $moved 'backup.csv') -and
@@ -180,14 +189,15 @@ try {
     $snapshots = [IO.Directory]::CreateDirectory((Join-Path $partial 'filesSnapshot')).FullName
     [IO.File]::WriteAllText($config, 'program_version = 0.14')
     Read-TestSettings
-    Assert-True ($settings::CollectionsFolder -eq '' -and $settings::CustomSnapshotsFolder -eq (Join-Path $partial 'Snapshots') -and
+    Assert-True ($settings::CollectionsFolder -eq '' -and $settings::CustomSnapshotsFolder -eq '' -and
+        $folders::Current.Snapshots -eq (Join-Path $partial 'Snapshots') -and
         [IO.Directory]::Exists($folders::Current.Snapshots) -and -not [IO.Directory]::Exists($snapshots)) 'Standalone filesSnapshot is renamed to Snapshots beside the executable.'
     [void][IO.Directory]::CreateDirectory((Join-Path $partial 'MyData'))
     $collections = Join-Path $partial 'MyCollections'
     [IO.File]::WriteAllText($config, 'program_version = ')
     Read-TestSettings
     Assert-True ($settings::CollectionsFolder -eq $collections -and [IO.Directory]::Exists($collections) -and
-        $settings::CustomSnapshotsFolder -eq '' -and $folders::Current.Snapshots -eq (Join-Path $collections 'Snapshots') -and
+        $settings::CustomSnapshotsFolder -eq '' -and $folders::Current.Snapshots -eq (Join-Path $partial 'Snapshots') -and
         [IO.Directory]::Exists((Join-Path $partial 'Snapshots'))) 'MyData alone becomes MyCollections without moving an existing Snapshots folder.'
     $custom = [IO.Directory]::CreateDirectory((Join-Path $partial 'MyData Archive')).FullName
     $customSnapshots = [IO.Directory]::CreateDirectory((Join-Path $partial 'filesSnapshot Backup')).FullName

@@ -77,14 +77,18 @@ not silently discard newer metadata.
 
 The app reads and writes `settings.conf` in `AppContext.BaseDirectory`, even when launched from another working
 directory. The optional `collections_folder` and `custom_snapshots_folder` settings store full Windows paths.
-With both unset, normal Open and Save As work anywhere. The collections shortcuts prompt for a folder name and
-parent directory on first use. Saving a collection there uses Save As semantics and keeps the original file.
+Collections start unset. **Choose folder** and the first use of a collections shortcut open the Windows folder
+picker. The app uses the selected directory directly. **Restore default** selects `MyCollections` beside the
+executable. Saving an external collection there uses Save As semantics and keeps the original file.
 
-`StorageFolders` resolves automatic snapshot storage to `Documents\WatchedFilmsTracker\Snapshots` or
-`<collections folder>\Snapshots`. A custom location takes precedence until the user selects **Use automatic location**.
-If a destination changes, the user can leave files in place, move the entire old folder or cancel. Moves require
-a new destination. They include subfolders and companions. Moved collections retain their open tabs, pending
-edits, saved session paths and snapshot histories. Moving across drives copies the tree before removing originals.
+An empty `custom_snapshots_folder` resolves to `Snapshots` in `AppContext.BaseDirectory`. **Restore default**
+clears that override. Storage locations must be separate and cannot contain one another.
+
+Changing either location offers to move files when the old tree contains files and can be moved safely.
+Users can decline the move or cancel the change. When merging into an existing directory, `FolderMove` copies
+files without overwriting, assigns matching numbers to collections and JSON companions, and records each new
+path. It redirects open tabs, saved session paths and per-file snapshot histories. Original files remain in
+place until the settings save succeeds. An unused destination on the same drive allows a reversible rename.
 
 ### Upgrading storage from 0.14
 
@@ -97,10 +101,9 @@ snapshots and betas) or an unrecognised version skips the upgrade. Without a con
 This covers copies of 0.14 that were unpacked but never run.
 The reader accepts 0.14 PascalCase preference names and decimal commas in window dimensions.
 
-The migration looks for the original `MyData` and `filesSnapshot` directories beside the executable. It moves
-`filesSnapshot` into `MyData` as `Snapshots`, then renames `MyData` to `MyCollections`. It saves the new
-`collections_folder` and leaves `custom_snapshots_folder` empty for automatic storage. Without `MyData`, the
-renamed `Snapshots` stays beside the executable as a custom location. Name conflicts get numbered suffixes.
+The migration independently renames `MyData` to `MyCollections` and `filesSnapshot` to `Snapshots` in the program
+directory. It stores the new collections path and clears the snapshot override for the default location.
+Name conflicts get numbered suffixes. A numbered snapshot folder is recorded as a custom location.
 Directory links stay in place. Session paths and per-file snapshot histories follow the renames.
 
 The migration deletes `ExampleFile.csv` and `ReadMe.txt` only beside the executable, removes their paths from

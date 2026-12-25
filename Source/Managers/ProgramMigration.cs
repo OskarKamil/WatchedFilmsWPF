@@ -27,32 +27,28 @@ internal static class ProgramMigration
                (CheckForUpdateService.GetVersionNumber(previousVersion) is { } number && number < new Version(0, 15));
     }
 
-    public static void MigrateTo015()
+    public static string? MigrateTo015()
     {
-        string root = AppContext.BaseDirectory;
         var collections = new DirectoryInfo(CollectionsPath);
         var snapshots = new DirectoryInfo(SnapshotsPath);
         string[] obsoleteFiles = ObsoleteFiles;
 
-        var collectionsMove = PlanRename(collections, root, StorageFolders.DefaultCollectionsName);
-        var snapshotsMove = PlanRename(snapshots, collectionsMove?.Source ?? root, StorageFolders.DefaultSnapshotsName);
+        var collectionsMove = PlanRename(collections, StorageFolders.DefaultCollections);
+        var snapshotsMove = PlanRename(snapshots, StorageFolders.DefaultSnapshots);
 
         if (collections.Exists)
             SettingsManager.CollectionsFolder = collectionsMove?.Destination ?? collections.FullName;
 
         if (snapshots.Exists)
-            SettingsManager.CustomSnapshotsFolder = snapshotsMove?.Destination ?? snapshots.FullName;
-        if (collectionsMove != null)
-            SettingsManager.CustomSnapshotsFolder = collectionsMove.Redirect(SettingsManager.CustomSnapshotsFolder);
-
-        // An empty override lets the default Snapshots folder follow future collection moves.
-        if (collectionsMove != null && snapshotsMove != null &&
-            Path.GetFileName(snapshotsMove.Destination) == StorageFolders.DefaultSnapshotsName)
-            SettingsManager.CustomSnapshotsFolder = string.Empty;
+        {
+            string path = snapshotsMove?.Destination ?? snapshots.FullName;
+            SettingsManager.CustomSnapshotsFolder = StorageFolders.Same(path, StorageFolders.DefaultSnapshots)
+                ? string.Empty
+                : path;
+        }
 
         try
         {
-            // Nest snapshots first so the collections rename carries them along, including on rollback.
             snapshotsMove?.Start();
             collectionsMove?.Start();
             if (collectionsMove != null && snapshotsMove != null)
@@ -81,14 +77,25 @@ internal static class ProgramMigration
             snapshotsMove?.RollBack();
             throw;
         }
+
+        // If two histories were merged, remove their old copies only after saving.
+        // A cleanup warning must not roll back a committed upgrade.
+        try
+        {
+            collectionsMove?.Finish();
+            return null;
+        }
+        catch (IOException exception)
+        {
+            return exception.Message;
+        }
     }
 
-    private static FolderMove? PlanRename(DirectoryInfo source, string parent, string name)
+    private static FolderMove? PlanRename(DirectoryInfo source, string preferred)
     {
         if (!source.Exists || source.LinkTarget != null)
             return null;
 
-        string preferred = Path.Combine(parent, name);
         string destination = preferred;
         for (int suffix = 2; Path.Exists(destination); suffix++)
             destination = $"{preferred} ({suffix})";
