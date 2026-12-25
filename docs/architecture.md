@@ -89,9 +89,12 @@ edits, saved session paths and snapshot histories. Moving across drives copies t
 ### Upgrading storage from 0.14
 
 `settings.conf` remains a plain-text file of key/value pairs. Each save includes the release string from
-`ProgramInformation.Version` in `program_version`. A missing config means a fresh installation. An existing config
-with no version, a blank version or a numeric release below 0.15 triggers `ProgramMigration.MigrateTo015` before
-the window applies settings or restores tabs. All 0.15 builds, including snapshots and betas, skip this step.
+`ProgramInformation.Version` in `program_version`. Before the window applies settings or restores tabs,
+`SettingsManager` calls `ProgramMigration.NeedsUpgrade` to decide whether to run `ProgramMigration.MigrateTo015`.
+An existing config qualifies if the version is missing, blank or below 0.15. A saved 0.15 or later version (including
+snapshots and betas) or an unrecognised version skips the upgrade. Without a config, any of
+`ExampleFile.csv`, `ReadMe.txt`, `MyData` or `filesSnapshot` beside the executable triggers the upgrade.
+This covers copies of 0.14 that were unpacked but never run.
 The reader accepts 0.14 PascalCase preference names and decimal commas in window dimensions.
 
 The migration looks for the original `MyData` and `filesSnapshot` directories beside the executable. It moves
@@ -100,9 +103,10 @@ The migration looks for the original `MyData` and `filesSnapshot` directories be
 renamed `Snapshots` stays beside the executable as a custom location. Name conflicts get numbered suffixes.
 Directory links stay in place. Session paths and per-file snapshot histories follow the renames.
 
-Only the program-level `ExampleFile.csv` is deleted. The migration saves the new settings immediately. If an
-operation fails, the app attempts to undo the folder moves in reverse order, warns the user and keeps the old
-version marker so the next launch retries the upgrade.
+The migration deletes `ExampleFile.csv` and `ReadMe.txt` only beside the executable, removes their paths from
+the saved session and saves the new settings immediately. If an operation fails, the app attempts to undo the
+folder moves in reverse order, warns the user and keeps the previous version marker (blank if missing) so the
+next launch retries the upgrade.
 
 ## File snapshots
 

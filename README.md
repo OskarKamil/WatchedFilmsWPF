@@ -67,15 +67,17 @@ folder or leave its contents where they are.
 
 ### Upgrading from 0.14 or earlier
 
-Keep `settings.conf` beside the executable. **If you edited the supplied `ExampleFile.csv`, rename it before
-starting 0.15.** The upgrade deletes that file from the program folder.
+Keep `settings.conf` beside the executable to preserve your preferences. The upgrade deletes `ExampleFile.csv`
+and `ReadMe.txt` from the program folder, even if you unpacked 0.14 and never ran it. **Rename these files
+before starting 0.15 if you want to keep them.** Files with the same names inside collections are preserved.
 
-On the first launch with older settings, the app renames `MyData` to `MyCollections` and moves `filesSnapshot`
+The upgrade renames `MyData` to `MyCollections` and moves `filesSnapshot`
 to `MyCollections\Snapshots`. If only `filesSnapshot` exists, the app renames it to `Snapshots` beside the
 executable. If a name is already taken, the app adds a number to keep both folders. Custom folder names stay
 unchanged. You can change either location in **Program Settings**.
 
-With no `settings.conf`, the app starts as a fresh installation and leaves existing files and folders alone.
+If `settings.conf` is missing, the app runs the upgrade when it finds any of these old files or folders
+beside the executable. Otherwise it starts as a fresh installation.
 
 ## Dates and column types
 

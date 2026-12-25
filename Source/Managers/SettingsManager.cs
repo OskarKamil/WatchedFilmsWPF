@@ -241,10 +241,11 @@ public static class SettingsManager
     /// <returns>A warning if an upgrade needs to be retried on the next launch.</returns>
     public static string? LoadSettingsFromConfigFile()
     {
-        if (File.Exists(ConfigFilepath))
+        string? previousVersion = null;
+        bool configExists = File.Exists(ConfigFilepath);
+        if (configExists)
         {
             var lines = File.ReadAllLines(ConfigFilepath);
-            string? previousVersion = null;
             bool? legacyReopenLastFile = null;
             bool hasRestorePreference = false;
             foreach (var line in lines)
@@ -373,26 +374,25 @@ public static class SettingsManager
 
             if (!hasRestorePreference && legacyReopenLastFile.HasValue)
                 RestorePreviousSession = legacyReopenLastFile.Value;
-
-            if (ProgramMigration.NeedsUpgrade(previousVersion))
-            {
-                var original = new Dictionary<string, string>(Settings);
-                try
-                {
-                    ProgramMigration.MigrateTo015();
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    // Saving preferences or closing the window must not mark a failed migration complete.
-                    Settings = original;
-                    Settings["program_version"] = previousVersion ?? string.Empty;
-                    return $"Could not finish upgrading the program files. The upgrade will be retried " +
-                           $"on the next startup.\n\n{exception.Message}";
-                }
-            }
         }
 
-        return null;
+        if (!ProgramMigration.NeedsUpgrade(previousVersion, configExists))
+            return null;
+
+        var original = new Dictionary<string, string>(Settings);
+        try
+        {
+            ProgramMigration.MigrateTo015();
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Saving preferences or closing the window must not mark a failed migration complete.
+            Settings = original;
+            Settings["program_version"] = previousVersion ?? string.Empty;
+            return $"Could not finish upgrading the program files. The upgrade will be retried " +
+                   $"on the next startup.\n\n{exception.Message}";
+        }
     }
 
     public static void SaveToConfFile()

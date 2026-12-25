@@ -6,8 +6,22 @@ namespace WatchedFilmsTracker.Source.Managers;
 /// <summary>One-time upgrades for existing installations, before the saved session is restored.</summary>
 internal static class ProgramMigration
 {
-    public static bool NeedsUpgrade(string? previousVersion)
+    private static string CollectionsPath => Path.Combine(AppContext.BaseDirectory, "MyData");
+    private static string SnapshotsPath => Path.Combine(AppContext.BaseDirectory, "filesSnapshot");
+
+    private static string[] ObsoleteFiles =>
+    [
+        Path.Combine(AppContext.BaseDirectory, "ExampleFile.csv"),
+        Path.Combine(AppContext.BaseDirectory, "ReadMe.txt")
+    ];
+
+    public static bool NeedsUpgrade(string? previousVersion, bool configExists)
     {
+        // An unpacked 0.14 release can have both bundled files before it ever writes settings.conf.
+        if (!configExists)
+            return Directory.Exists(CollectionsPath) || Directory.Exists(SnapshotsPath) ||
+                   ObsoleteFiles.Any(File.Exists);
+
         // An absent version in an existing config predates 0.15. An unknown tag is not evidence of that.
         return string.IsNullOrWhiteSpace(previousVersion) ||
                (CheckForUpdateService.GetVersionNumber(previousVersion) is { } number && number < new Version(0, 15));
@@ -16,9 +30,9 @@ internal static class ProgramMigration
     public static void MigrateTo015()
     {
         string root = AppContext.BaseDirectory;
-        var collections = new DirectoryInfo(Path.Combine(root, "MyData"));
-        var snapshots = new DirectoryInfo(Path.Combine(root, "filesSnapshot"));
-        string example = Path.Combine(root, "ExampleFile.csv");
+        var collections = new DirectoryInfo(CollectionsPath);
+        var snapshots = new DirectoryInfo(SnapshotsPath);
+        string[] obsoleteFiles = ObsoleteFiles;
 
         var collectionsMove = PlanRename(collections, root, StorageFolders.DefaultCollectionsName);
         var snapshotsMove = PlanRename(snapshots, collectionsMove?.Source ?? root, StorageFolders.DefaultSnapshotsName);
@@ -44,12 +58,13 @@ internal static class ProgramMigration
             if (collectionsMove != null && snapshotsMove != null)
                 collectionsMove.UpdateHistories(StorageFolders.Current.Snapshots);
 
-            if (File.Exists(example))
-                File.Delete(example);
+            foreach (string file in obsoleteFiles)
+                if (File.Exists(file))
+                    File.Delete(file);
 
             string Redirect(string path)
             {
-                if (StorageFolders.Same(path, example))
+                if (obsoleteFiles.Contains(path, StringComparer.OrdinalIgnoreCase))
                     return string.Empty;
                 path = snapshotsMove?.Redirect(path) ?? path;
                 return collectionsMove?.Redirect(path) ?? path;

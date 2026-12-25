@@ -28,10 +28,41 @@ try {
     [Environment]::CurrentDirectory = $root
     $decoy = Join-Path $root 'ExampleFile.csv'
     [IO.File]::WriteAllText($decoy, 'working directory')
+    $unpacked = [IO.Directory]::CreateDirectory((Join-Path $root 'unpacked')).FullName
+    [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $unpacked)
+    $config = Join-Path $unpacked 'settings.conf'
+    $currentReadme = Join-Path $unpacked 'README.md'
+    [IO.File]::WriteAllText($currentReadme, 'current documentation')
+    Read-TestSettings
+    Assert-True (-not [IO.File]::Exists($config) -and $settings::CollectionsFolder -eq '' -and
+        $settings::CustomSnapshotsFolder -eq '') 'A fresh install without legacy files waits for the first regular save.'
+    $settings::SaveToConfFile()
+    Assert-True ([IO.File]::ReadAllLines($config) -ccontains "program_version = $version") 'The first regular save records the running build version.'
+
+    [IO.File]::Delete($config)
+    $example = Join-Path $unpacked 'ExampleFile.csv'
+    $readme = Join-Path $unpacked 'ReadMe.txt'
+    [IO.File]::WriteAllText($example, 'old sample')
+    [IO.File]::WriteAllText($readme, 'old documentation')
+    Read-TestSettings
+    Assert-True (-not [IO.File]::Exists($example) -and -not [IO.File]::Exists($readme) -and
+        [IO.File]::ReadAllText($currentReadme) -ceq 'current documentation' -and
+        [IO.File]::ReadAllLines($config) -ccontains "program_version = $version" -and
+        @(Get-ChildItem -LiteralPath $unpacked -Directory).Count -eq 0) 'An unpacked 0.14 installation with no settings or folders removes both old files and records the upgrade.'
+
+    $noConfig = [IO.Directory]::CreateDirectory((Join-Path $root 'no-config')).FullName
+    [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $noConfig)
+    [void][IO.Directory]::CreateDirectory((Join-Path $noConfig 'MyData'))
+    [void][IO.Directory]::CreateDirectory((Join-Path $noConfig 'filesSnapshot'))
+    Read-TestSettings
+    Assert-True ($settings::CollectionsFolder -eq (Join-Path $noConfig 'MyCollections') -and
+        [IO.Directory]::Exists((Join-Path $noConfig 'MyCollections\Snapshots'))) 'Legacy folders also migrate without settings or bundled files.'
+
     $program = [IO.Directory]::CreateDirectory((Join-Path $root 'program')).FullName
     [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $program)
     $config = Join-Path $program 'settings.conf'
     $example = Join-Path $program 'examplefile.csv'
+    $readme = Join-Path $program 'ReadMe.txt'
     $legacyCollections = [IO.Directory]::CreateDirectory((Join-Path $program 'MyData')).FullName
     $snapshots = [IO.Directory]::CreateDirectory((Join-Path $program 'filesSnapshot')).FullName
     $collections = Join-Path $program 'MyCollections'
@@ -41,19 +72,14 @@ try {
     [IO.File]::WriteAllText($legacyCollection, 'collection')
     [IO.File]::WriteAllText((Join-Path $legacyCollections 'ExampleFile.metadata.json'), '{}')
     [IO.File]::WriteAllText($example, 'old sample')
+    [IO.File]::WriteAllText($readme, 'old documentation')
+    [IO.File]::WriteAllText((Join-Path $legacyCollections 'ReadMe.txt'), 'collection notes')
     [IO.File]::WriteAllText((Join-Path $snapshots 'snapshot_20241107_121314.txt'), 'old snapshot')
     [void][IO.Directory]::CreateDirectory((Join-Path $snapshots 'nested'))
     [IO.File]::WriteAllText((Join-Path $snapshots 'nested\notes.txt'), 'nested content')
     $oldHistory = $historyFolder.Invoke($null, @([string]$snapshots, [string]$legacyCollection))
     [void][IO.Directory]::CreateDirectory($oldHistory)
     [IO.File]::WriteAllText((Join-Path $oldHistory 'snapshot.csv'), 'history')
-
-    Read-TestSettings
-    Assert-True (-not [IO.File]::Exists($config) -and $settings::CollectionsFolder -eq '' -and
-        $settings::CustomSnapshotsFolder -eq '' -and [IO.File]::Exists($example) -and
-        [IO.Directory]::Exists($snapshots) -and [IO.File]::Exists($legacyCollection)) 'A fresh install leaves even similarly named files alone.'
-    $settings::SaveToConfFile()
-    Assert-True ([IO.File]::ReadAllLines($config) -ccontains "program_version = $version") 'The first regular save records the running build version.'
 
     [IO.File]::WriteAllLines($config, [string[]]@('AutoSave = True', 'ScrollLastPosition = False',
         'WindowWidth = 1080,5', "LastPath = $legacyCollection"))
@@ -69,8 +95,10 @@ try {
         [IO.File]::ReadAllText((Join-Path $destination 'nested\notes.txt')) -ceq 'nested content') 'filesSnapshot moves intact to MyCollections\Snapshots.'
     $newHistory = $historyFolder.Invoke($null, @([string]$destination, [string]$collection))
     Assert-True ([IO.File]::ReadAllText((Join-Path $newHistory 'snapshot.csv')) -ceq 'history') 'Per-file snapshot history follows the renamed collection path.'
-    Assert-True (-not [IO.File]::Exists($example) -and [IO.File]::ReadAllText($collection) -ceq 'collection' -and
-        [IO.File]::ReadAllText($decoy) -ceq 'working directory') 'Only the sample beside the executable is deleted.'
+    Assert-True (-not [IO.File]::Exists($example) -and -not [IO.File]::Exists($readme) -and
+        [IO.File]::ReadAllText($collection) -ceq 'collection' -and
+        [IO.File]::ReadAllText((Join-Path $collections 'ReadMe.txt')) -ceq 'collection notes' -and
+        [IO.File]::ReadAllText($decoy) -ceq 'working directory') 'Only the two legacy files beside the executable are deleted.'
     Read-TestSettings
     Assert-True ($settings::AutoSave -and -not $settings::ScrollLastPosition -and $settings::WindowWidth -eq 1080.5 -and
         $settings::SessionFilePaths[0] -eq $collection -and $settings::LastPath -eq $collection -and
@@ -80,18 +108,19 @@ try {
     $settings::CustomSnapshotsFolder = ''
     $settings::SaveToConfFile()
     [IO.File]::WriteAllText($example, 'new file')
+    [IO.File]::WriteAllText($readme, 'new notes')
     [void][IO.Directory]::CreateDirectory($snapshots)
     [void][IO.Directory]::CreateDirectory($legacyCollections)
     $before = [IO.File]::ReadAllText($config)
     Read-TestSettings
     Assert-True ($settings::CollectionsFolder -eq $root -and $settings::CustomSnapshotsFolder -eq '' -and
         [IO.Directory]::Exists($legacyCollections) -and [IO.Directory]::Exists($snapshots) -and [IO.File]::ReadAllText($example) -ceq 'new file' -and
-        [IO.File]::ReadAllText($config) -ceq $before) 'Later launches preserve new files and the chosen settings.'
+        [IO.File]::ReadAllText($readme) -ceq 'new notes' -and [IO.File]::ReadAllText($config) -ceq $before) 'Later launches preserve new files and the chosen settings.'
     foreach ($tag in '0.15', '0.15.0-beta.1', '0.15.0', '1.0.0', 'unknown') {
         [IO.File]::WriteAllText($config, "program_version = $tag")
         Read-TestSettings
         Assert-True ([IO.Directory]::Exists($legacyCollections) -and [IO.Directory]::Exists($snapshots) -and [IO.File]::Exists($example) -and
-            $settings::CollectionsFolder -eq '') "Version $tag does not trigger cleanup."
+            [IO.File]::Exists($readme) -and $settings::CollectionsFolder -eq '') "Version $tag does not trigger cleanup."
     }
 
     $occupied = [IO.Directory]::CreateDirectory((Join-Path $legacyCollections 'Snapshots')).FullName
@@ -120,6 +149,21 @@ try {
     $partial = [IO.Directory]::CreateDirectory((Join-Path $root 'partial')).FullName
     [AppContext]::SetData('APP_CONTEXT_BASE_DIRECTORY', $partial)
     $config = Join-Path $partial 'settings.conf'
+    $readme = Join-Path $partial 'ReadMe.txt'
+    [IO.File]::WriteAllText($readme, 'old documentation')
+    $lock = [IO.File]::Open($readme, 'Open', 'Read', 'Read')
+    try {
+        $settings::LoadDefaultSettings()
+        $warning = $settings::LoadSettingsFromConfigFile()
+    } finally { $lock.Dispose() }
+    Assert-True ($warning -and [IO.File]::Exists($readme) -and -not [IO.File]::Exists($config)) 'A locked ReadMe.txt warns even without settings.conf.'
+    $settings::LastPath = $readme
+    $settings::SaveToConfFile()
+    Read-TestSettings
+    Assert-True (-not [IO.File]::Exists($readme) -and $settings::SessionFilePaths.Count -eq 0 -and
+        $settings::LastPath -eq '' -and $settings::ActiveSessionFilePath -eq '' -and
+        [IO.File]::ReadAllLines($config) -ccontains "program_version = $version") 'A normal save after failure allows a retry that removes ReadMe.txt and its session paths.'
+
     $example = Join-Path $partial 'ExampleFile.csv'
     [IO.File]::WriteAllText($config, "LastPath = $example")
     [IO.File]::WriteAllText($example, 'locked')
