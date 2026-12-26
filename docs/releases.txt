@@ -1,47 +1,67 @@
-Release checklist
+RELEASE CHECKLIST
 
-main tracks the latest stable release. Work on the next version in dev.
-Replace 0.15.0 with the version you are releasing.
+main    Latest stable release
+dev     Next version in development
 
-Prepare on dev
+1. Prepare on dev
 
 [ ] Remove -snapshot from Version in WatchedFilmsTracker.csproj.
-[ ] In Rider, run "Publish WFT.exe (libraries embedded)".
-[ ] Open the published EXE, check the version and take screenshots.
-[ ] Save them in docs/screenshots and update README.md and CHANGELOG.md.
-[ ] Commit the version, screenshots and docs together. Example commit message
+[ ] In Rider, run "Publish WFT.exe and .dll files".
+[ ] Move the WFT folder into partition D and read books-basic.csv and comics-basic.csv from Verification/Fixtures/Collections
+[ ] Set the default collection folder as program D/WatchedFilmsTracker/MyCollections if not set yet
+[ ] Open the EXE, check the version and take screenshots.
+[ ] Save them in docs/screenshots. Update README.md and CHANGELOG.md.
+[ ] Commit the version, screenshots and documentation together.
     chore(release): prepare version 0.15.0
 
-Merge dev into main
+2. Merge dev into main
+Use either option A or B.
+A is to discard main and make dev the deciding merge result.
+B is to make a proper merge if you want both changes from main and dev.
 
-[ ] Commit any remaining changes. Stop if a Git command fails.
-    git switch dev
-    git fetch origin --tags
-
-[ ] Only for 0.15.0, check the two old screenshot and README commits.
-    git log --oneline dev..origin/main
-    If those are the only changes, keep dev's files with this one-time merge.
-    git merge -s ours origin/main -m "Reconcile old screenshot paths"
-
-[ ] Move main to the finished version.
+A.
+[ ] Use this PowerShell sequence instead of the normal merge only if you
+    intend to discard all file changes unique to main. It keeps both histories.
     git switch main
-    git merge --ff-only origin/main
+    $tree = git rev-parse 'dev^{tree}'
+    $merge = git commit-tree $tree -p main -p dev -m "Merge dev into main for release 0.15.0"
+    git merge --ff-only $merge
+You can see the diff between merge commit and previous dev commit to see if there are no changes between them.
+
+B.
+[ ] Start with a clean working tree and fast-forward main to dev.
+    git switch main
     git merge --ff-only dev
 
-Publish and test
+[ ] If the merge created a new commit on main, bring dev up to it.
+    git switch dev
+    git merge --ff-only main
+    git switch main
 
-[ ] Run the same Rider publish configuration again on main.
-[ ] Zip the new EXE from publish/EmbeddedNativeLibraries/WatchedFilmsTracker.
-    Name the ZIP WatchedFilmsTracker-0.15.0-win-x64.zip.
-[ ] Extract the ZIP elsewhere. Check the version, opening, saving and SQL statistics.
+3. Publish and test on main
 
-Release on GitHub
+[ ] Run the same Rider publish configuration again.
+[ ] Zip the entire WatchedFilmsTracker folder, including duckdb.dll.
+    Folder   publish/SeparateNativeLibraries/WatchedFilmsTracker
+    ZIP      WatchedFilmsTracker-0.15.0-win-x64.zip
+[ ] Extract the ZIP elsewhere. Check the version, open and save a file,
+    and run SQL statistics.
 
-[ ] Tag the tested commit on main and push.
+4. Tag and publish on GitHub
+
+[ ] Tag the exact commit you tested on main. No empty commit is needed.
+    git log -1 --oneline
     git tag -a 0.15.0 -m "Watched Films Tracker 0.15.0"
+
+[ ] Push main, dev and the tag together. If any update fails, none apply.
     git push --atomic origin main dev refs/tags/0.15.0
 
 [ ] Draft a GitHub release. Select the existing 0.15.0 tag and title it 0.15.0.
-[ ] Add the changelog, upgrade warning and x64 .NET 11 Desktop Runtime requirement.
-[ ] Attach the ZIP, mark it latest, publish and check the download.
-[ ] Run git switch dev and set the next version to 0.15.1-snapshot.
+[ ] Copy the release notes from CHANGELOG.md. Include the upgrade warning
+    and the x64 .NET 11 Desktop Runtime requirement.
+[ ] Attach the ZIP, mark the release as latest, publish and test the download.
+
+5. Start the next version
+
+[ ] Run git switch dev. Set Version to 0.15.1-snapshot for a patch
+    or 0.16.0-snapshot for new features in csproj file. Commit the change on dev.
