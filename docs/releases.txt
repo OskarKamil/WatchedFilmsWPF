@@ -54,6 +54,9 @@ B.
     git tag -a 0.15.0 -m "Watched Films Tracker 0.15.0"
 
 [ ] Push main, dev and the tag together. If any update fails, none apply.
+    git switch dev
+    git merge --ff-only main
+    git switch main
     git push --atomic origin main dev refs/tags/0.15.0
 
 [ ] Draft a GitHub release. Select the existing 0.15.0 tag and title it 0.15.0.
