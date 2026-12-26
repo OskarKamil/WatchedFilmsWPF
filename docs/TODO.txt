@@ -1,5 +1,5 @@
-Immediate (This update):
-- When 0.15.0 starts for the first time, the collection default folder is inside the program folder. Basically default value is <program folder>\MyCollections
+Patch 0.15.1 (after 0.15.0 is released)
+- On first launch, default the collections folder to MyCollections beside the executable.
 
 Upcoming (Next update):
 - Allow creating and renaming custom collection types in File Preferences.

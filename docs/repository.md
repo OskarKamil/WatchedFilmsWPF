@@ -3,8 +3,7 @@
 Git should store the files needed to build, understand, test and publish the application. It should exclude generated
 output, local preferences, credentials and personal collection data.
 
-See the [release workflow](releases.md) for publishing a Windows build, tagging a version and
-fixing a stable release while development continues.
+See the [release checklist](releases.txt) for packaging, tagging and publishing a Windows build.
 
 ## Historical release tags
 

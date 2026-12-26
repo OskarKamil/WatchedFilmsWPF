@@ -129,7 +129,7 @@ dotnet run --project WatchedFilmsTracker.csproj
 ```
 
 See [repository files and verification](docs/repository.md) for the developer checks and
-[release workflow](docs/releases.md) for packaging, tags and maintenance fixes.
+[release checklist](docs/releases.txt) for packaging, tagging and publishing a release.
 
 ## Contributing
 

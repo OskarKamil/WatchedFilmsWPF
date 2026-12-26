@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.0 (unreleased)
+## 0.15.0
 
 You can now keep several collections open, give each one its own columns and dates, and save
 custom statistics alongside the records.
