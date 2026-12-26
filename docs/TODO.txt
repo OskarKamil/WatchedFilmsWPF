@@ -1,11 +1,5 @@
 Immediate (This update):
-- Bugs to fix
-- Prepare for release
-    - Make a screenshot of 0.15.0 and update readme with this new screenshot.
-        - Add another screenshot showing it supports JSON metadata.
-    - Create a changelog saying what's new in this version.
-    - Check the list of tags. Why all of them point to the same commit? Research what tags are how to use them properly. Fix them.
-    - Research how to merge or make release. Check what to do in my situation and my project. Move branch, merge, make tag, make commit and bump version?
+- When 0.15.0 starts for the first time, the collection default folder is inside the program folder. Basically default value is <program folder>\MyCollections
 
 Upcoming (Next update):
 - Allow creating and renaming custom collection types in File Preferences.

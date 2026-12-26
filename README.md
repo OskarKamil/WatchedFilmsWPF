@@ -6,52 +6,60 @@
 
 ## About
 
-Watched Films Tracker is a comprehensive application designed to help film enthusiasts track and manage their watched
-films. With a user-friendly interface, it allows users to record, organise, and search through their film collection
-with ease. Whether you're keeping track of films you've watched, planning to watch, or compiling detailed statistics
-about your viewing habits, Watched Films Tracker is the perfect tool for any movie lover.
+Watched Films Tracker is a Windows desktop app for keeping a film diary in CSV files. Open several collections
+in tabs, search your records and see what you watched, when you watched it and how you rated it. You can also
+track books, comics, games and TV series, or start with your own columns.
+
+[Download the latest release](https://github.com/OskarKamil/WatchedFilmsWPF/releases/latest) ·
+[What's new in 0.15.0](CHANGELOG.md) · [Upgrading from 0.14 or earlier](#upgrading-from-014-or-earlier)
+
+**Before switching to 0.15.0**, back up your old program folder and any collections stored elsewhere.
+The upgrade deletes `ExampleFile.csv` and `ReadMe.txt` beside the executable, even if you edited them.
 
 Parts of this app were developed with AI assistance.
 
-## Features
+## Working with collections
 
-- **Film Information:** Store comprehensive details about each film, including English title, original title, type,
-  release year, personal rating, watch date, and comments.
-- **CSV File Storage:** Data is stored in a CSV file, ensuring easy access and portability.
+![Watched Films Tracker 0.15.0 with books and comics open in tabs, showing the books' JSON companion, record count and average rating](docs/screenshots/0.15.0-main.png)
+
+Use **New file** to pick a template, or **Open file** to load an existing collection. **Save all** saves changes
+across tabs. Turn on **Restore previous session on startup** to return to the same files next time.
+
+- **Custom columns** let you keep details such as original title, release year, personal rating, watch date
+  and comments in a CSV file. Add or rename columns to suit your collection.
 - **File snapshots** keep the last five versions of each collection by default. Change the limit or turn backups off
   under **Program Settings → File snapshots**. See [how to recover a collection](docs/architecture.md#file-snapshots).
-- **Data Visualisation:** View film records in an intuitive table format.
-- **Statistics:** Access simple statistics such as average rating per film and films watched per day or week.
-- **Sorting:** Sort films by title, release year, watch date, personal rating, or comments for better organisation.
-- **Search:** Utilise the search bar to effortlessly find a film by title, release year, or any other film detail.
+- **Sorting and search** help you find records by any column. Sort by `#` to return to the original order.
 - **Google search** opens the selected values in your default browser. Ctrl-click cells such as a title and release
   year, then right-click any selected cell and choose **Search Google**. The search combines values in display order
   and skips blank cells and generated row numbers.
-- **Portable settings:** Keep `settings.conf` beside the executable and choose where to store collections.
+- **Portable settings** stay in `settings.conf` beside the executable. You choose where to store collections.
 
-Collection metadata and saved SQL statistics use a JSON companion file.
-See [collection files and statistics](docs/architecture.md) for the format, refresh settings, and project
-responsibilities.
+### Optional JSON metadata
 
-See [repository files and verification](docs/repository.md) for what belongs in Git and how to run the developer checks.
+In **File information**, tick **Use JSON companion file** to remember how a collection works.
+In the example above, `books-basic.csv` holds the records and `books-basic.metadata.json` holds the collection type,
+delimiter, column types, date preferences and saved statistics. Keep the two files together when copying
+or backing up a collection. File snapshots cover the records only.
 
-## Screenshots
+See [collection files and statistics](docs/architecture.md) for the JSON format and examples.
 
-![Main page stable version](docs/screenshots/0.14-windows-theme-colour.png)
+### Collection statistics and SQL queries
 
-Screenshot 1: Main window showing the table of films and side menu
+Under **Collection statistics**, expand **Modify statistics** to start with a template or write your own SQL
+query. For example, **Count by finish year** groups books by the year you finished reading them.
+Select **Refresh statistics** to run the query, or enable automatic refresh as you edit.
 
-![Main page WIP](docs/screenshots/0.15-outtake6.png)
+![SQL editor for the Count by finish year query in the books collection](docs/screenshots/0.15.0-sql.png)
 
-Screenshot 2: Main window showing the table of films and side menu. With added tabs of opened files and more settings in
-the side menu
+## Running 0.15.0 on Windows
 
-## Requirements
-
-- **Operating System:** Windows
-- **Development Environment:** Visual Studio .NET
-- **.NET Framework:** The .NET Framework is required, which is typically pre-installed on Windows systems.
-- **Additional Libraries:** None
+1. Download the **win-x64** application archive
+   from [GitHub Releases](https://github.com/OskarKamil/WatchedFilmsWPF/releases).
+   The source code archives are for developers.
+2. Extract the whole archive to a folder where you can save files. The app keeps `settings.conf` beside the executable.
+3. Run `WatchedFilmsTracker.exe`. A self-contained build includes .NET. A framework-dependent build requires
+   the [x64 .NET 11 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/11.0).
 
 ## Collections and snapshots
 
@@ -63,6 +71,8 @@ Collections and snapshots use separate folders.
 - **File snapshots** stores backups in `Snapshots` beside the executable. **Restore default** returns to that
   location. Keep this folder when replacing the program, or choose a separate backup location.
 
+![Program Settings showing autosave, JSON defaults for new files, the collections folder and a limit of five snapshots per file](docs/screenshots/0.15.0-settings.png)
+
 When the old folder has files, the app offers to move them, including files in subfolders. Choose **No** to
 switch folders and leave the files in place, or **Cancel** to keep the current setting. If a filename is taken,
 the app numbers the incoming file and its companion together, for example `Films (2).csv` and
@@ -70,9 +80,10 @@ the app numbers the incoming file and its companion together, for example `Films
 
 ### Upgrading from 0.14 or earlier
 
-Keep `settings.conf` beside the executable to preserve your preferences. The upgrade deletes `ExampleFile.csv`
-and `ReadMe.txt` from the program folder, even if you unpacked 0.14 and never ran it. **Rename these files
-before starting 0.15 if you want to keep them.** Files with the same names inside collections are preserved.
+Close the old version and make a backup of the program folder and any external collections. **Rename `ExampleFile.csv`
+and `ReadMe.txt` beside the executable before starting 0.15.0 if you want to keep them.**
+The upgrade removes both files even if you unpacked 0.14 and never ran it. Files with the same names inside
+collection folders are preserved. Keep `settings.conf` beside the executable to preserve your preferences.
 
 The upgrade renames `MyData` to `MyCollections` and `filesSnapshot` to `Snapshots`. Both folders stay beside
 the executable. If a name is already taken, the app adds a number to keep both folders. Custom folder names
@@ -93,39 +104,32 @@ All Date columns use the same format, even with autofill off. When changing form
 to preserve the calendar dates and their sort order. Choose **Change format only** if the existing text already
 uses the new format. Save the collection to write converted dates to the CSV and preferences to its JSON companion.
 
-## Usage
-
-### 1. Clone Code and Run in Visual Studio
-
-Clone the repository from GitHub:
-
-```
-git clone https://github.com/OskarKamil/WatchedFilmsWPF.git
-```
-
-- Open the cloned repository in Visual Studio.
-- Build and run the project within Visual Studio.
-
-### 2. First Time User: Download and Run the Executable
-
-- Navigate to the Releases section on GitHub.
-- Click on the latest release.
-- Download the archive file.
-- Extract the contents of the archive using a tool like 7-Zip.
-- Open the extracted folder.
-- Run the executable file (.exe). Note that you may need the .NET redistributable installed, but it is usually included
-  by default on recent Windows systems.
-
-### 3. Updating the Application
+## Checking for updates
 
 Open **Program Settings → Program updates** and select **Check for updates**. You can also enable **Check for updates
 on startup**. When an update is available, the notification at the bottom of the window opens the same panel.
+
+![Program Settings scrolled down to the snapshots folder, startup options, column reset and update controls for version 0.15.0](docs/screenshots/0.15.0-settings2.png)
 
 Choose **Stable** for everyday use. If a newer beta or preview is available, you can choose it separately for
 testing. Select **View on GitHub** beside the version you want to read the release notes and download the update.
 Close the app before replacing the program files. Keep `settings.conf` and any older collection or snapshot folders.
 Run the app from a writable folder so it can save settings. If folder paths change on another computer, choose
 the new locations in Program Settings.
+
+## Building from source
+
+On Windows with the .NET 11 SDK installed, run these commands in PowerShell.
+
+```powershell
+git clone https://github.com/OskarKamil/WatchedFilmsWPF.git
+Set-Location WatchedFilmsWPF
+dotnet build WatchedFilmsTracker.sln
+dotnet run --project WatchedFilmsTracker.csproj
+```
+
+See [repository files and verification](docs/repository.md) for the developer checks and
+[release workflow](docs/releases.md) for packaging, tags and maintenance fixes.
 
 ## Contributing
 

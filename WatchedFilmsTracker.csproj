@@ -13,7 +13,7 @@
     </PropertyGroup>
 
     <PropertyGroup>
-        <Version>0.15.0-snapshot</Version>
+        <Version>0.15.0</Version>
         <Product>Watched Films Tracker</Product>
         <AssemblyTitle>$(Product)</AssemblyTitle>
         <Authors>Oskar Jargilo</Authors>
