@@ -542,8 +542,8 @@ namespace WatchedFilmsTracker
             if (Keyboard.IsKeyDown(Key.D) && Keyboard.IsKeyDown(Key.LeftCtrl))
             {
                 // Set the window size to 1200x600
-                Width = 1200;
-                Height = 600;
+                Width = 800;
+                Height = 500;
             }
         }
     }
