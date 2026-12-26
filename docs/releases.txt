@@ -8,7 +8,7 @@ dev     Next version in development
 [ ] Remove -snapshot from Version in WatchedFilmsTracker.csproj.
 [ ] In Rider, run "Publish WFT.exe and .dll files".
 [ ] Move the WFT folder into partition D and read books-basic.csv and comics-basic.csv from Verification/Fixtures/Collections
-[ ] Set the default collection folder as program D/WatchedFilmsTracker/MyCollections if not set yet
+[ ] Set the default collection folder as program D:\WatchedFilmsTracker\MyCollections if not set already
 [ ] Open the EXE, check the version and take screenshots.
 [ ] Save them in docs/screenshots. Update README.md and CHANGELOG.md.
 [ ] Commit the version, screenshots and documentation together.
@@ -26,7 +26,7 @@ A.
     $tree = git rev-parse 'dev^{tree}'
     $merge = git commit-tree $tree -p main -p dev -m "Merge dev into main for release 0.15.0"
     git merge --ff-only $merge
-You can see the diff between merge commit and previous dev commit to see if there are no changes between them.
+You can see the diff between merge commit and previous dev commit to see if there are no changes between.
 
 B.
 [ ] Start with a clean working tree and fast-forward main to dev.
