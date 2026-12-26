@@ -1,0 +1,41 @@
+Patch 0.15.1 (after 0.15.0 is released)
+- On first launch, default the collections folder to MyCollections beside the executable.
+
+Upcoming (Next update):
+- Allow creating and renaming custom collection types in File Preferences.
+    - Add last option `Custom` that will be separated by horizontal line from other collection types. It will have + symbol. And when pressed, dialogue window will show up to enter the name.
+    - If current collection type is custom, it will open a window and rename the current collection.
+- Implement easier program update. It checks the GitHub for new version.
+	- Then it downloads it and replaces the current exe file.
+	- Research if the update pop up should display changelog, or only after successfully updating.
+	- Check current version and check new version. Produce a changelog between versions.
+	- In that case, is it better to embed dll libraries like DuckDB into the exe file, or as separate file?
+	    - When update happens, is it better to update dll files to or what's the best way?
+- Prevent very large text files from blocking the application.
+	- Show loading progress and provide a cancel option.
+	- Do not add a cancelled or unsuccessfully loaded file to the restored session, so it is not reopened on the next launch.
+	- Open a new empty collection if loading is cancelled.
+- Support Cut, Copy, Paste and Delete for multiple selected rows.
+- Add Ctrl+W to close the currently selected tab.
+- Add undo and redo.
+	- Assign Ctrl+Z to undo.
+- Use the Windows accent colour for buttons and other elements.
+	- Centralise accent-colour updates through shared styles or an update helper.
+- Let users choose a rating system, such as a maximum of 4, 5 or 10 stars.
+- Add an editable collection description to the JSON companion.
+	- Display it under File information in the sidebar.
+- Make list of common collections customisable. User may want to create `musicals`, `concerts` etc.
+- Notification centre.
+    - When some cells with dates do not follow the date format - should be highlighted and listed.
+
+Future plans:
+- Let the mouse wheel change the year, date or rating in the selected cell.
+- Colour cells according to their changes.
+	- New cells green, modified cells blue and removed cells red.
+- Add an IMDb link field to film records.
+- Import film details when a web-search result or film-page link is entered as the English title.
+	- Support IMDb and other film sites.
+- Add controls to move records up or down and update their IDs.
+	- Keep IDs ordered by watch date; consider a button to rebuild them by date.
+	- For records with the same watch date, store a time to determine their order without displaying that time.
+- Make my own theme and style for displaying dialogue windows like About Window or windows with user interaction with options like yes, no, cancel.

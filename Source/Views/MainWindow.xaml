@@ -1,235 +1,843 @@
-﻿<Window x:Class="WatchedFilmsTracker.MainWindow"
+<Window x:Class="WatchedFilmsTracker.Source.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d"
-        Title="MainWindow"  KeyDown="Window_KeyDown"
-        MinHeight="225" MinWidth="1150" ScrollViewer.CanContentScroll="True" Height="396">
-    <Grid>
+        xmlns:converters="clr-namespace:WatchedFilmsTracker.Source.Converters"
+        xmlns:managers="clr-namespace:WatchedFilmsTracker.Source.Managers"
+        xmlns:views="clr-namespace:WatchedFilmsTracker.Source.Views"
+        Title="{Binding ProgramName}"
+        KeyDown="Window_KeyDown"
+        MinHeight="225"
+        MinWidth="{x:Static managers:SettingsManager.MinimumWindowWidth}"
+        ScrollViewer.CanContentScroll="True"
+        Height="600">
 
-        <!-- Upper panel for all data-->
-        <DockPanel DockPanel.Dock="Top" LastChildFill="True">
+    <Window.Resources>
+        <converters:DataTypeComparisonConverter x:Key="DataTypeComparisonConverter" />
+        <converters:MinimumSizeVisibilityConverter x:Key="PrimaryFileLabelVisibility" MinimumSize="610" />
+        <converters:MinimumSizeVisibilityConverter x:Key="FileLabelVisibility" MinimumSize="955" />
+        <converters:MinimumSizeVisibilityConverter x:Key="FolderLabelVisibility" MinimumSize="1190" />
+        <converters:MinimumSizeVisibilityConverter x:Key="TableLabelVisibility" MinimumSize="660" />
+        <converters:MinimumSizeVisibilityConverter x:Key="ToolbarSpacing" MinimumSize="210" />
 
-            <!--Right Panel, Statistics and settings-->
-            <StackPanel Orientation="Vertical" MinWidth="250" DockPanel.Dock="Right" Background="White">
+        <Style x:Key="FilePanelStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
 
-                <!--Settings border-->
-                <GroupBox>
-                    <GroupBox.Header>Settings</GroupBox.Header>
+        <Style x:Key="QuickActionStyle" TargetType="Button">
+            <Setter Property="Padding" Value="4,3" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="AutomationProperties.Name"
+                    Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
+            <Style.Triggers>
+                <DataTrigger
+                    Binding="{Binding ActualHeight, ElementName=MainLayout, Converter={StaticResource ToolbarSpacing}}"
+                    Value="Collapsed">
+                    <Setter Property="Padding" Value="2,0" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
 
-                    <StackPanel Orientation="Vertical">
-                        <GroupBox>
-                            <GroupBox.Header>General</GroupBox.Header>
-                            <StackPanel Orientation="Vertical">
-                                <CheckBox x:Name="defaultDateBox" Content="Default date is today" Click="CheckBoxDefaultDate" />
-                                <CheckBox x:Name="autosaveBox" Content="Autosave changes on close" Click="CheckBoxAutoSave" />
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox>
-                            <GroupBox.Header>On startup</GroupBox.Header>
-                            <StackPanel Orientation="Vertical">
-                                <CheckBox x:Name="scrollLastPositionBox" Content="Scroll to the last film position" Click="CheckBoxLastFilmPosition" />
-                                <CheckBox x:Name="updateStartUpBox" Content="Check for updates" Click="CheckBoxUpdateStartup" />
-                            </StackPanel>
-                        </GroupBox>
-                        <Grid Margin="0,0,0,5">
-                            <TextBlock Text="Columns order and width" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                            <Button Content="Reset to default" VerticalAlignment="Center" HorizontalAlignment="Right" Click="ResetColumnsWidthAndOrder" />
-                        </Grid>
-                        <Grid>
-                            <StackPanel Orientation="Horizontal">
-                                <Image x:Name="ImageNewVersionSettings" Source="\Assets\ButtonIcons\newVersion.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" Margin="0,0,5,0" VerticalAlignment="Center" HorizontalAlignment="Center" Grid.RowSpan="1" Grid.ColumnSpan="1" Visibility="Collapsed" />
-                                <TextBlock x:Name="SettingsUpdateBlock" Text="Program update" HorizontalAlignment="Center" VerticalAlignment="Center" Grid.Column="1" />
-                            </StackPanel>
-                            <Button x:Name="CheckUpdatesButton" Content="Check for updates" VerticalAlignment="Center" HorizontalAlignment="Right" Click="ManualCheckForUpdate" Grid.Column="2" Grid.ColumnSpan="1" Grid.RowSpan="1" />
-                        </Grid>
-                    </StackPanel>
-                </GroupBox>
+        <Style x:Key="ActionIconStyle" TargetType="Image">
+            <Setter Property="Stretch" Value="None" />
+            <Setter Property="RenderOptions.BitmapScalingMode" Value="NearestNeighbor" />
+            <Setter Property="RenderOptions.EdgeMode" Value="Aliased" />
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.5" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
 
-                <!--Total Statistics border-->
-                <GroupBox>
-                    <GroupBox.Header>Total statistics</GroupBox.Header>
-                    <StackPanel Orientation="Vertical">
-                        <StackPanel Orientation="Horizontal">
-                            <Label>Total films:</Label>
-                            <Label x:Name="filmsTotalLabel" Content="{Binding TotalFilmsWatched}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <Label>Average rating per film:</Label>
-                            <Label x:Name="averageRatingLabel">No data</Label>
-                        </StackPanel>
-                    </StackPanel>
-                </GroupBox>
+        <Style x:Key="ActionLabelStyle" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="3,0,0,0" />
+        </Style>
 
-                <GroupBox>
-                    <GroupBox.Header>Decadal statistics</GroupBox.Header>
+        <Style x:Key="PrimaryFileLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource ActionLabelStyle}">
+            <Setter Property="Text" Value="{Binding ToolTip, RelativeSource={RelativeSource AncestorType=Button}}" />
+            <Setter Property="Visibility"
+                    Value="{Binding ActualWidth, ElementName=FileActions, Converter={StaticResource PrimaryFileLabelVisibility}}" />
+        </Style>
 
-                    <Grid>
-                        <DataGrid x:Name="decadalGrid" CanUserResizeColumns="False" CanUserResizeRows="False" AutoGenerateColumns="False" />
-                    </Grid>
-                </GroupBox>
+        <Style x:Key="SecondaryFileLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource PrimaryFileLabelStyle}">
+            <Setter Property="Visibility"
+                    Value="{Binding ActualWidth, ElementName=FileActions, Converter={StaticResource FileLabelVisibility}}" />
+        </Style>
 
-                <GroupBox>
-                    <GroupBox.Header>Yearly statistics</GroupBox.Header>
-                    <Grid>
-                        <DataGrid x:Name="yearlyGrid" CanUserResizeColumns="False" CanUserResizeRows="False" AutoGenerateColumns="False" />
-                    </Grid>
-                </GroupBox>
+        <Style x:Key="FolderLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource SecondaryFileLabelStyle}">
+            <Setter Property="Visibility"
+                    Value="{Binding ActualWidth, ElementName=FileActions, Converter={StaticResource FolderLabelVisibility}}" />
+        </Style>
+
+        <DataTemplate x:Key="UpdateReleaseTemplate">
+            <StackPanel Margin="0,8,0,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Margin="6,0,0,0">
+                        <Hyperlink x:Name="ReleaseLink" NavigateUri="{Binding Page}" ToolTip="{Binding Page}"
+                                   Foreground="#143D81" RequestNavigate="OpenUpdatePage"
+                                   AutomationProperties.Name="{Binding DisplayName, StringFormat='View {0} on GitHub'}">
+                            View on GitHub
+                        </Hyperlink>
+                    </TextBlock>
+                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding DisplayName}" />
+                </DockPanel>
+                <TextBlock x:Name="ReleaseHint" FontSize="11" Foreground="#454555" TextWrapping="Wrap"
+                           Text="For testing. May contain bugs." />
             </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Channel}" Value="Stable">
+                    <Setter TargetName="ReleaseHint" Property="Text" Value="Recommended for everyday use." />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Page}" Value="{x:Null}">
+                    <Setter TargetName="ReleaseLink" Property="IsEnabled" Value="False" />
+                    <Setter TargetName="ReleaseLink" Property="Foreground" Value="DimGray" />
+                    <Setter TargetName="ReleaseLink" Property="ToolTip" Value="Simulated release. No download page." />
+                    <Setter TargetName="ReleaseLink" Property="ToolTipService.ShowOnDisabled" Value="True" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
 
-            <!-- Left Panel, buttons and films grid-->
-            <DockPanel LastChildFill="True" DockPanel.Dock="Left">
-                <StackPanel x:Name="leftPanel"  DockPanel.Dock="Top" Orientation="Vertical" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <DataTemplate x:Key="ColumnItemTemplate">
+            <StackPanel Orientation="Vertical"
+                        Margin="3">
 
-                    <!--File actions border-->
-                    <GroupBox x:Name="groupBoxFileActions"  HorizontalAlignment="Left">
-                        <GroupBox.Header>File actions</GroupBox.Header>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top">
-                            <Button x:Name="buttonNewFile"  HorizontalAlignment="Left"  VerticalAlignment="Top" UseLayoutRounding="False" Click="NewFile">
+                <!-- First line: Column Header (current type) -->
+                <Label Margin="0"
+                       Padding="0">
+                    <WrapPanel>
+                        <TextBlock Text="{Binding DataGridTextColumn.Header}"
+                                   FontWeight="Bold" />
+                        <TextBlock Text=" (" />
+                        <TextBlock Text="{Binding CellDataType}"
+                                   FontStyle="Italic" />
+                        <TextBlock Text=")" />
+                    </WrapPanel>
+                </Label>
+
+                <!-- Second line: List all data types -->
+                <ItemsControl x:Name="ColumnTypeChoices" ItemsSource="{Binding DataGridManager.AllDataTypes}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Content="{Binding}" Margin="0,0,14,0"
+                                         GroupName="{Binding DataContext.UniqueId, RelativeSource={RelativeSource AncestorType=StackPanel}}"
+                                         Checked="RadioButton_Checked">
+                                <RadioButton.IsChecked>
+                                    <MultiBinding Converter="{StaticResource DataTypeComparisonConverter}"
+                                                  Mode="OneWay">
+                                        <Binding Path="DataContext.SelectedCellDataType"
+                                                 RelativeSource="{RelativeSource AncestorType=StackPanel}" />
+                                        <Binding Path="." />
+                                    </MultiBinding>
+                                </RadioButton.IsChecked>
+                                <RadioButton.Style>
+                                    <Style TargetType="RadioButton">
+                                        <Style.Triggers>
+                                            <DataTrigger Value="True">
+                                                <DataTrigger.Binding>
+                                                    <MultiBinding
+                                                        Converter="{StaticResource DataTypeComparisonConverter}">
+                                                        <Binding Path="DataContext.CellDataType"
+                                                                 RelativeSource="{RelativeSource AncestorType=StackPanel}" />
+                                                        <Binding Path="." />
+                                                    </MultiBinding>
+                                                </DataTrigger.Binding>
+                                                <Setter Property="Background"
+                                                        Value="#FF7D7D7D" />
+                                                <Setter Property="FontWeight"
+                                                        Value="Bold" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </RadioButton.Style>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsGenerated}" Value="True">
+                    <Setter TargetName="ColumnTypeChoices" Property="IsEnabled" Value="False" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="MainLayout">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="340" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <WrapPanel x:Name="FileActions">
+            <WrapPanel.Style>
+                <Style TargetType="WrapPanel">
+                    <Setter Property="Margin" Value="5,4" />
+                    <Style.Triggers>
+                        <DataTrigger
+                            Binding="{Binding ActualHeight, ElementName=MainLayout, Converter={StaticResource ToolbarSpacing}}"
+                            Value="Collapsed">
+                            <Setter Property="Margin" Value="5,4,5,0" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </WrapPanel.Style>
+            <WrapPanel.Resources>
+                <Style TargetType="Button" BasedOn="{StaticResource QuickActionStyle}" />
+                <Style TargetType="Image" BasedOn="{StaticResource ActionIconStyle}" />
+                <Style TargetType="TextBlock" BasedOn="{StaticResource ActionLabelStyle}" />
+            </WrapPanel.Resources>
+            <Border x:Name="NewFilePanel" Style="{StaticResource FilePanelStyle}">
+                <Button x:Name="ButtonNewFile" ToolTip="New file"
+                        Click="ButtonNewFile_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="/Assets/ButtonIcons/newFile.png" />
+                        <TextBlock Text="New file" />
+                    </StackPanel>
+                </Button>
+            </Border>
+            <Border x:Name="OpenFilePanel" Style="{StaticResource FilePanelStyle}">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="buttonOpenFile" ToolTip="Open file"
+                            Click="OpenFileButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="/Assets/ButtonIcons/openFile.png" />
+                            <TextBlock Text="Open file" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="buttonOpenLocally" ToolTip="Open from collections folder"
+                            Click="ButtonOpenFileLocally_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="/Assets/ButtonIcons/loadLocally.png" />
+                            <TextBlock Style="{StaticResource SecondaryFileLabelStyle}" Text="Open from collections" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="buttonOpenContainingFolder" ToolTip="Open containing folder"
+                            IsEnabled="{Binding CollectionActions.CanOpenContainingFolder}"
+                            Click="OpenContainingFolder">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="/Assets/ButtonIcons/openContainingFolder.png" />
+                            <TextBlock Style="{StaticResource FolderLabelStyle}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="buttonOpenLocalFolder" ToolTip="Open collections folder"
+                            Click="OpenLocalFolderButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="/Assets/ButtonIcons/openLocalFolder.png" />
+                            <TextBlock Style="{StaticResource FolderLabelStyle}" Text="Collections folder" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+            <Border x:Name="SaveFilePanel" Style="{StaticResource FilePanelStyle}">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="buttonSave" ToolTip="Save"
+                            IsEnabled="{Binding CollectionActions.HasUnsavedChanges}"
+                            Click="SaveButtonAction">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="/Assets/ButtonIcons/save2.png" />
+                            <TextBlock Text="Save" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="buttonSaveAll" ToolTip="Save all"
+                            IsEnabled="{Binding CollectionActions.CanSaveAll}"
+                            Click="SaveAllButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="/Assets/ButtonIcons/saveAll.png" />
+                            <TextBlock Style="{StaticResource PrimaryFileLabelStyle}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="buttonSaveAs" ToolTip="Save as"
+                            IsEnabled="{Binding CollectionActions.HasOpenCollection}"
+                            Click="SaveAs">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="/Assets/ButtonIcons/saveAs2.png" />
+                            <TextBlock Style="{StaticResource PrimaryFileLabelStyle}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="buttonSaveLocally" ToolTip="Save to collections folder"
+                            IsEnabled="{Binding CollectionActions.CanSaveLocally}"
+                            Click="SaveLocally">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="/Assets/ButtonIcons/saveLocally.png" />
+                            <TextBlock Style="{StaticResource SecondaryFileLabelStyle}" Text="Save to collections" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="buttonRevertChanges" ToolTip="Revert changes"
+                            IsEnabled="{Binding CollectionActions.HasUnsavedChanges}"
+                            Click="RevertChangesButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="/Assets/ButtonIcons/revert.png" />
+                            <TextBlock Style="{StaticResource SecondaryFileLabelStyle}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+            <Button x:Name="buttonAbout" ToolTip="About" VerticalAlignment="Center"
+                    Click="AboutButton">
+                <StackPanel Orientation="Horizontal">
+                    <Image Source="/Assets/ButtonIcons/about2.png" />
+                    <TextBlock Style="{StaticResource PrimaryFileLabelStyle}" />
+                </StackPanel>
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Check for updates" Click="ManualCheckForUpdate" />
+                        <MenuItem Header="Open GitHub page" />
+                        <MenuItem Header="Open project page" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
+        </WrapPanel>
+
+        <Grid x:Name="RightSidebar" Grid.Column="1" Grid.RowSpan="2" Margin="0,4,0,0" Background="White">
+            <Grid.Resources>
+                <Style x:Key="SidebarScrollStyle" TargetType="ScrollViewer">
+                    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+                    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="TextWrapping" Value="Wrap" />
+                </Style>
+                <Style TargetType="CheckBox">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+                <Style TargetType="ComboBox">
+                    <EventSetter Event="PreviewMouseWheel" Handler="SidebarComboBox_PreviewMouseWheel" />
+                </Style>
+            </Grid.Resources>
+            <Grid.RowDefinitions>
+                <!-- Only shrink the tabs when 300 pixels would leave less than 75 for statistics. -->
+                <RowDefinition Height="4*" MaxHeight="300" />
+                <RowDefinition Height="*" MinHeight="75" />
+            </Grid.RowDefinitions>
+
+            <TabControl x:Name="SidebarTabs" SelectedValuePath="Tag" AutomationProperties.Name="Sidebar"
+                        Margin="0,0,4,0" Padding="3" HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch">
+                <TabControl.ItemContainerStyle>
+                    <Style TargetType="TabItem">
+                        <Setter Property="Padding" Value="6,5" />
+                    </Style>
+                </TabControl.ItemContainerStyle>
+                <TabControl.Items>
+                    <TabItem x:Name="FileInformationTab" Header="File information"
+                             Tag="{x:Static managers:SidebarTab.FileInformation}">
+                        <ScrollViewer Style="{StaticResource SidebarScrollStyle}">
+                            <StackPanel x:Name="FileInformationBody"
+                                        IsEnabled="{Binding CollectionActions.HasOpenCollection}">
+                                <GroupBox Header="File path">
+                                    <TextBox x:Name="TextBoxFilePath" IsReadOnly="True"
+                                             VerticalAlignment="Center" HorizontalAlignment="Stretch"
+                                             TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" />
+                                </GroupBox>
+                                <DockPanel Margin="5,6,5,0">
+                                    <Label Content="Delimiter" Target="{Binding ElementName=DelimiterComboBox}"
+                                           VerticalAlignment="Center" Padding="0,0,12,0" />
+                                    <ComboBox x:Name="DelimiterComboBox"
+                                              DisplayMemberPath="DisplayName"
+                                              SelectedValuePath="Value"
+                                              SelectionChanged="DelimiterComboBox_SelectionChanged"
+                                              ToolTip="Delimiter used when saving this collection." />
+                                </DockPanel>
+                                <StackPanel DataContext="{Binding DataContext, ElementName=CollectionStatisticsPanel}"
+                                            Margin="4,8,4,4">
+                                    <CheckBox x:Name="UseJsonCompanionCheckBox"
+                                              IsChecked="{Binding IsJsonEnabled, Mode=OneWay}"
+                                              Click="UseJsonCompanionCheckBox_Click"
+                                              ToolTip="Save file preferences, column types and statistics beside this collection.">
+                                        <TextBlock Text="Use JSON companion file" />
+                                    </CheckBox>
+                                    <TextBlock Margin="20,3,0,5" FontSize="11" Foreground="DimGray" TextWrapping="Wrap"
+                                               Text="Enables File Preferences. The JSON file is created now for a saved collection or on first save for a new one." />
+                                    <GroupBox Header="JSON companion path">
+                                        <TextBox x:Name="TextBoxCompanionPath" IsReadOnly="True"
+                                                 Text="{Binding MetadataPath, Mode=OneWay}"
+                                                 VerticalAlignment="Center" HorizontalAlignment="Stretch"
+                                                 TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled"
+                                                 ToolTip="Select this path to copy it." />
+                                    </GroupBox>
+                                    <TextBlock Text="{Binding MetadataStatus}" FontSize="11"
+                                               Foreground="DimGray" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <TabItem x:Name="FilePreferencesTab" Header="File Preferences"
+                             Tag="{x:Static managers:SidebarTab.FilePreferences}" IsEnabled="False"
+                             ToolTipService.ShowOnDisabled="True">
+                        <ScrollViewer Style="{StaticResource SidebarScrollStyle}">
+                            <StackPanel>
+                                <DockPanel Margin="6,5,6,3">
+                                    <Label Content="Collection type"
+                                           Target="{Binding ElementName=CollectionTypeComboBox}"
+                                           VerticalAlignment="Center" Padding="0,0,12,0" />
+                                    <ComboBox x:Name="CollectionTypeComboBox"
+                                              TextSearch.TextPath="DisplayName"
+                                              SelectionChanged="CollectionTypeComboBox_SelectionChanged">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel>
+                                                    <Image Source="{Binding IconSource}" Stretch="None"
+                                                           RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                                           RenderOptions.EdgeMode="Aliased" />
+                                                    <TextBlock Text="{Binding DisplayName}" Margin="4,0,0,0"
+                                                               VerticalAlignment="Center" TextWrapping="NoWrap"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding DisplayName}" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </DockPanel>
+                                <GroupBox Header="Dates">
+                                    <StackPanel Margin="3">
+                                        <CheckBox x:Name="defaultDateBox" Click="CheckBoxDefaultDate"
+                                                  ToolTipService.ShowOnDisabled="True">
+                                            <TextBlock Text="Default date is today for new rows" />
+                                        </CheckBox>
+                                        <Grid Margin="0,6,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Label Content="Date format"
+                                                   Target="{Binding ElementName=DateFormatComboBox}"
+                                                   VerticalAlignment="Center" Padding="0,0,10,0" />
+                                            <ComboBox x:Name="DateFormatComboBox" Grid.Column="1"
+                                                      DisplayMemberPath="Example" SelectedValuePath="Format"
+                                                      SelectionChanged="DateFormatComboBox_SelectionChanged" />
+                                            <Label Grid.Row="1" Content="Autofill column" Padding="0,5,10,0"
+                                                   Target="{Binding ElementName=DateColumnComboBox}" />
+                                            <ComboBox x:Name="DateColumnComboBox" Grid.Column="1" Grid.Row="1"
+                                                      Margin="0,4,0,0" TextSearch.TextPath="Label"
+                                                      SelectionChanged="DateColumnComboBox_SelectionChanged">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Label}" TextWrapping="NoWrap"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   ToolTip="{Binding Label}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </Grid>
+                                        <TextBlock Margin="0,6,0,0" FontSize="11" Foreground="DimGray"
+                                                   Text="Choosing a column sets its type to Date. The format controls autofill and sorting in all Date columns. You can convert existing dates when you change it." />
+                                    </StackPanel>
+                                </GroupBox>
+                                <GroupBox Header="Table structure" Margin="0,3,0,0">
+                                    <StackPanel x:Name="TableStructureBody">
+                                        <ItemsControl x:Name="ItemsColumnsDataTypes"
+                                                      ItemsSource="{Binding ColumnsAndDataTypes}"
+                                                      ItemTemplate="{StaticResource ColumnItemTemplate}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Orientation="Vertical" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                        <Button x:Name="ApplyChangesButton" Click="ApplyChangesClick">Apply column types</Button>
+                                        <StackPanel x:Name="DebugButtonsPanel" Visibility="Collapsed">
+                                            <Button Click="DEBUG_PrintColumnTypes"
+                                                    Background="#FF37DDDD">
+                                                <TextBlock Text="DEBUG print columns and data types" />
+                                            </Button>
+                                            <Button Click="DEBUG_MakeAllColumnsText"
+                                                    Background="#FF37DDDD">
+                                                DEBUG make all columns text
+                                            </Button>
+                                            <Button Click="DEBUG_PrintCellsDataTypes"
+                                                    Background="#FF37DDDD">
+                                                DEBUG print cells data types
+                                            </Button>
+                                            <Button Background="#FFDD37DD">
+                                                <TextBlock Text="NOT WORKING Apply z-index of columns" />
+                                            </Button>
+                                            <Button Background="#FFDD37DD">
+                                                <TextBlock Text="NOT WORKING Apply order of columns" />
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </GroupBox>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <TabItem x:Name="SettingsTab" Header="Program Settings"
+                             Tag="{x:Static managers:SidebarTab.ProgramSettings}">
+                        <ScrollViewer x:Name="SettingsScrollViewer" Style="{StaticResource SidebarScrollStyle}">
+                            <StackPanel Orientation="Vertical">
+                                <GroupBox>
+                                    <GroupBox.Header>General</GroupBox.Header>
+                                    <StackPanel Orientation="Vertical">
+                                        <CheckBox x:Name="autosaveBox"
+                                                  ToolTip="Save changes automatically when closing an individual tab. Exiting the application asks about each file with unsaved changes."
+                                                  Click="CheckBoxAutoSave"
+                                                  IsChecked="False">
+                                            <TextBlock Text="Autosave when closing a tab" />
+                                        </CheckBox>
+                                        <GroupBox Header="Use JSON for new files" Margin="0,6,0,0">
+                                            <StackPanel>
+                                                <WrapPanel Margin="3">
+                                                    <RadioButton x:Name="JsonForNewFilesYesRadioButton" Content="Yes"
+                                                                 GroupName="JsonForNewFiles" Margin="0,0,14,0"
+                                                                 Click="JsonForNewFilesPreference_Click" />
+                                                    <RadioButton x:Name="JsonForNewFilesNoRadioButton" Content="No"
+                                                                 GroupName="JsonForNewFiles" Margin="0,0,14,0"
+                                                                 Click="JsonForNewFilesPreference_Click" />
+                                                    <RadioButton x:Name="JsonForNewFilesAskRadioButton"
+                                                                 Content="Ask each time"
+                                                                 GroupName="JsonForNewFiles"
+                                                                 Click="JsonForNewFilesPreference_Click" />
+                                                </WrapPanel>
+                                                <TextBlock Margin="3,0,3,3" FontSize="11" Foreground="DimGray"
+                                                           Text="The companion is created beside the CSV when the new file is saved." />
+                                            </StackPanel>
+                                        </GroupBox>
+                                    </StackPanel>
+                                </GroupBox>
+                                <GroupBox Header="Collections">
+                                    <StackPanel>
+                                        <TextBox x:Name="CollectionsFolderText" IsReadOnly="True"
+                                                 AutomationProperties.Name="Collections folder"
+                                                 TextWrapping="Wrap" Padding="4,2" MaxHeight="70"
+                                                 VerticalScrollBarVisibility="Auto" />
+                                        <WrapPanel Margin="0,5,0,2">
+                                            <Button x:Name="ChooseCollectionsFolderButton" Content="Choose folder…"
+                                                    Padding="8,3" Margin="0,0,6,0"
+                                                    Click="ChooseCollectionsFolder_Click" />
+                                            <Button x:Name="OpenCollectionsFolderButton" Content="Open folder"
+                                                    Padding="8,3" Click="OpenLocalFolderButton_Click" />
+                                            <Button x:Name="RestoreCollectionsFolderButton" Content="Restore default"
+                                                    Padding="8,3" Margin="6,0,0,0"
+                                                    ToolTip="Use MyCollections beside the program"
+                                                    Click="RestoreCollectionsFolder_Click" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </GroupBox>
+                                <GroupBox Header="File snapshots">
+                                    <StackPanel>
+                                        <CheckBox x:Name="FileSnapshotsCheckBox"
+                                                  Click="FileSnapshotsCheckBox_Click">
+                                            <TextBlock Text="Back up files before overwriting" />
+                                        </CheckBox>
+                                        <DockPanel Margin="0,5,0,0"
+                                                   IsEnabled="{Binding IsChecked, ElementName=FileSnapshotsCheckBox}">
+                                            <TextBox x:Name="SnapshotsPerFileTextBox" DockPanel.Dock="Right"
+                                                     Width="80" Padding="3,1" VerticalContentAlignment="Center"
+                                                     ToolTip="Enter a whole number of 1 or more."
+                                                     TextChanged="SnapshotsPerFileTextBox_TextChanged"
+                                                     LostFocus="SnapshotsPerFileTextBox_LostFocus" />
+                                            <Label Content="Snapshots per file" Padding="0"
+                                                   Target="{Binding ElementName=SnapshotsPerFileTextBox}"
+                                                   VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <TextBox x:Name="SnapshotsFolderText" IsReadOnly="True" Margin="0,6,0,0"
+                                                 AutomationProperties.Name="Snapshots folder"
+                                                 TextWrapping="Wrap" Padding="4,2" MaxHeight="70"
+                                                 VerticalScrollBarVisibility="Auto" />
+                                        <WrapPanel Margin="0,5,0,2">
+                                            <Button x:Name="ChooseSnapshotsFolderButton" Content="Choose folder…"
+                                                    Padding="8,3" Margin="0,0,6,0"
+                                                    Click="ChooseSnapshotsFolder_Click" />
+                                            <Button Content="Open folder" Padding="8,3"
+                                                    Click="OpenSnapshotsFolder_Click" />
+                                            <Button x:Name="RestoreSnapshotsFolderButton" Content="Restore default"
+                                                    Padding="8,3" Margin="6,0,0,0"
+                                                    ToolTip="Use Snapshots beside the program"
+                                                    Click="RestoreSnapshotsFolder_Click" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </GroupBox>
+                                <GroupBox>
+                                    <GroupBox.Header>On startup</GroupBox.Header>
+                                    <StackPanel Orientation="Vertical">
+                                        <CheckBox x:Name="checkboxScrollLastPosition"
+                                                  Click="CheckBoxLastFilmPosition">
+                                            <TextBlock Text="Scroll to the bottom of list" />
+                                        </CheckBox>
+                                        <CheckBox x:Name="checkboxReopenLastFiles"
+                                                  ToolTip="Reopen the saved files from your previous session. New collections are included after you save them."
+                                                  Click="CheckBoxReopenFilesLastSession">
+                                            <TextBlock Text="Restore previous session on startup" TextWrapping="Wrap" />
+                                        </CheckBox>
+                                    </StackPanel>
+                                </GroupBox>
+                                <Grid Margin="0,0,0,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Columns order and width"
+                                               HorizontalAlignment="Left"
+                                               VerticalAlignment="Center" />
+                                    <Button Content="Reset to default"
+                                            Grid.Column="1" Margin="6,0,0,0"
+                                            HorizontalAlignment="Right"
+                                            Click="ResetColumnsWidthAndOrder"
+                                            VerticalAlignment="Center" />
+                                </Grid>
+                                <GroupBox x:Name="ProgramUpdatesPanel" Header="Program updates">
+                                    <StackPanel Margin="3">
+                                        <DockPanel>
+                                            <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Right"
+                                                    Content="Check for updates" Click="ManualCheckForUpdate"
+                                                    Padding="7,3" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="InstalledVersionText" VerticalAlignment="Center"
+                                                       Text="{Binding InstalledVersion, StringFormat='Installed {0}'}" />
+                                        </DockPanel>
+                                        <CheckBox x:Name="checkboxCheckForUpdatesStartup" Margin="0,6,0,0"
+                                                  Click="CheckBoxUpdateStartup">
+                                            <TextBlock Text="Check for updates on startup" />
+                                        </CheckBox>
+                                        <GroupBox x:Name="UpdateSimulationPanel" Header="Simulate update check (Debug)"
+                                                  Visibility="Collapsed" Margin="0,6,0,0"
+                                                  IsEnabled="{Binding IsEnabled, ElementName=CheckUpdatesButton}"
+                                                  ToolTip="Simulate releases offline. Download links stay disabled.">
+                                            <UniformGrid Columns="3">
+                                                <Button x:Name="SimulateStableButton" Padding="3" Content="Stable only" />
+                                                <Button x:Name="SimulateBetaButton" Padding="3" Margin="4,0"
+                                                        Content="Beta only" />
+                                                <Button x:Name="SimulateBothButton" Padding="3" Content="Both" />
+                                            </UniformGrid>
+                                        </GroupBox>
+                                        <Border x:Name="UpdateResults" Visibility="Collapsed"
+                                                Margin="0,8,0,0" Padding="0,6,0,0"
+                                                BorderThickness="0,1,0,0" BorderBrush="#36000000">
+                                            <StackPanel>
+                                                <TextBlock x:Name="SettingsUpdateBlock" TextAlignment="Left"
+                                                           AutomationProperties.LiveSetting="Polite" />
+                                                <ProgressBar x:Name="UpdateProgress" Height="4" Margin="0,5,0,0"
+                                                             IsIndeterminate="True" Visibility="Collapsed" />
+                                                <ItemsControl x:Name="AvailableUpdates"
+                                                              ItemTemplate="{StaticResource UpdateReleaseTemplate}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </GroupBox>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                </TabControl.Items>
+            </TabControl>
+
+            <Expander x:Name="CollectionStatisticsExpander" Grid.Row="1" Header="Collection statistics"
+                      Margin="0,3,4,0"
+                      IsExpanded="True" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                <ScrollViewer Style="{StaticResource SidebarScrollStyle}">
+                    <views:StatisticsPanel x:Name="CollectionStatisticsPanel" />
+                </ScrollViewer>
+            </Expander>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TabControl x:Name="TabControlMainWindow" AutomationProperties.Name="Collection data"
+                        Margin="5,0,5,2" />
+
+            <Grid x:Name="TableActions" Grid.Row="1" Margin="2,0,5,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" MinWidth="180" MaxWidth="240" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel.Resources>
+                        <Style TargetType="Button" BasedOn="{StaticResource QuickActionStyle}">
+                            <Setter Property="Padding" Value="2,3" />
+                            <Setter Property="MinWidth" Value="28" />
+                        </Style>
+                        <Style TargetType="Image" BasedOn="{StaticResource ActionIconStyle}" />
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource ActionLabelStyle}">
+                            <Setter Property="Margin" Value="2,0,0,0" />
+                            <Setter Property="Visibility"
+                                    Value="{Binding ActualWidth, ElementName=TableActions, Converter={StaticResource TableLabelVisibility}}" />
+                        </Style>
+                    </StackPanel.Resources>
+                    <GroupBox Header="Table rows">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="buttonAddRecord" ToolTip="Add record"
+                                    IsEnabled="{Binding CollectionActions.HasOpenCollection}"
+                                    Click="ButtonAddRecord_Click">
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Source="/Assets/ButtonIcons/newFile.png" Stretch="None"  RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                    <TextBlock Text="New file" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                    <Image Source="/Assets/ButtonIcons/addRecord.png" />
+                                    <TextBlock Text="Add" />
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="buttonOpenFile"  HorizontalAlignment="Left"  VerticalAlignment="Top" UseLayoutRounding="False" Click="OpenFileChooser">
+                            <Button x:Name="buttonDeleteFilmRecord" ToolTip="Delete record"
+                                    IsEnabled="{Binding CollectionActions.HasSelectedCells}"
+                                    Click="ButtonDeleteRecord_Click">
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Source="\Assets\ButtonIcons\openFile.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                    <TextBlock Text="Open file" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                    <Image Source="/Assets/ButtonIcons/deleteRecord.png" />
+                                    <TextBlock Text="Delete" />
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="buttonOpenContainingFolder"  HorizontalAlignment="Left"  VerticalAlignment="Top" UseLayoutRounding="False" Click="OpenContainingFolder">
+                            <Button x:Name="buttonSelectLast" ToolTip="Go to last row"
+                                    IsEnabled="{Binding CollectionActions.HasRecords}"
+                                    Click="SelectLastButton">
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Source="/Assets/ButtonIcons/openContainingFolder.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                    <TextBlock Text="Open containing folder" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                    <Image Source="/Assets/ButtonIcons/selectLast2.png" />
+                                    <TextBlock Text="Last row" />
                                 </StackPanel>
                             </Button>
                             <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" />
-                            <Button x:Name="buttonOpenLocally"  VerticalAlignment="Top"  Click="LoadLocally">
+                            <Button x:Name="buttonClearAll" ToolTip="Clear all"
+                                    IsEnabled="{Binding CollectionActions.HasRecords}"
+                                    Click="ClearAll">
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Source="/Assets/ButtonIcons/loadLocally.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                    <TextBlock Text="Open locally" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                    <Image Source="/Assets/ButtonIcons/clear2.png" />
+                                    <TextBlock Text="Clear all" Visibility="Visible" />
                                 </StackPanel>
-                            </Button>
-                            <Button x:Name="buttonOpenLocalFolder"  VerticalAlignment="Top"  Click="OpenLocalFolder">
-                                <StackPanel Orientation="Horizontal">
-                                    <Image Source="/Assets/ButtonIcons/openLocalFolder.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                    <TextBlock Text="Open local folder" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="buttonSaveLocally"  VerticalAlignment="Top"  Click="SaveLocally">
-                                <StackPanel Orientation="Horizontal">
-                                    <Image Source="/Assets/ButtonIcons/saveLocally.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                    <TextBlock Text="Save locally" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" />
-                            <Button x:Name="buttonSave"  VerticalAlignment="Top"  Click="Save">
-                                <StackPanel Orientation="Horizontal">
-                                    <Image Source="/Assets/ButtonIcons/save2.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                    <TextBlock Text="Save" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="buttonSaveAs"  HorizontalAlignment="Left"  VerticalAlignment="Top" UseLayoutRounding="False" Click="SaveAs">
-                                <StackPanel Orientation="Horizontal">
-                                    <Image Source="\Assets\ButtonIcons\saveas2.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                    <TextBlock Text="Save as" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="buttonRevertChanges"  HorizontalAlignment="Left"  VerticalAlignment="Top" UseLayoutRounding="False" Click="RevertChanges">
-                                <StackPanel Orientation="Horizontal">
-                                    <Image Source="\Assets\ButtonIcons\revert.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                    <TextBlock Text="Revert changes" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-
-                            <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" />
-                            <Button x:Name="buttonAbout"  HorizontalAlignment="Left"  VerticalAlignment="Top" Click="AboutButton">
-                                <StackPanel Orientation="Horizontal">
-                                    <Image Source="\Assets\ButtonIcons\about2.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                    <TextBlock Text="About" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                </StackPanel>
-                                <Button.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="Check for updates"  />
-                                        <MenuItem Header="Open GitHub page"  />
-                                        <MenuItem Header="Open project page" />
-                                    </ContextMenu>
-                                </Button.ContextMenu>
-                   
                             </Button>
                         </StackPanel>
                     </GroupBox>
-
-                    <!--Quick actions border-->
-                    <DockPanel>
-                        <GroupBox x:Name="groupBoxQuickActions"  HorizontalAlignment="Left">
-                            <GroupBox.Header>Quick actions</GroupBox.Header>
-                            <StackPanel Orientation="Horizontal">
-                                <Button x:Name="buttonNewFilmRecord"  HorizontalAlignment="Left"  VerticalAlignment="Top" UseLayoutRounding="False" Click="NewFilmRecord_ButtonClick">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Image Source="\Assets\ButtonIcons\addrecord.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                        <TextBlock Text="New film record" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="buttonDeleteFilmRecord"  HorizontalAlignment="Left" VerticalAlignment="Top" UseLayoutRounding="False" Click="DeleteFilmRecord_ButtonClick">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Image Source="\Assets\ButtonIcons\deleterecord.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                        <TextBlock Text="Delete film record" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="buttonClearAll"  HorizontalAlignment="Left"  VerticalAlignment="Top" UseLayoutRounding="False" Click="ClearAll">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Image Source="\Assets\ButtonIcons\clear2.png" Stretch="None"  RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                        <TextBlock Text="Clear all" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                                <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" />
-                                <Button x:Name="buttonSelectLast"  HorizontalAlignment="Left"  VerticalAlignment="Top" Click="SelectLastButton">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Image Source="/Assets/ButtonIcons/selectLast2.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                        <TextBlock Text="Go to last" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </GroupBox>
-
-                        <!--Search border-->
-                        <GroupBox HorizontalAlignment="Right">
-                            <GroupBox.Header>Search</GroupBox.Header>
-                            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                                <Image Source="/Assets/ButtonIcons/search.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,5,0" />
-
-                                <TextBox x:Name="searchTextBox" HorizontalAlignment="Center" VerticalAlignment="Center" Width="200" GotFocus="SearchTextBox_GotFocus" LostFocus="SearchTextBox_LostFocus" FontStyle="Italic" FontFamily="Segoe UI" BorderThickness="0,0,0,0" Text="Search" TextChanged="SearchTextBox_TextChanged" />
-                                <Button x:Name="clearSearchButton" BorderThickness="0,0,0,0" Background="{x:Null}" Click="searchClearButton_ClearText">
-                                    <Image Source="/Assets/ButtonIcons/x.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" />
-                                </Button>
-                            </StackPanel>
-                        </GroupBox>
-                    </DockPanel>
+                    <GroupBox Header="Table columns" Margin="4,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="buttonAddColumn" ToolTip="Add column"
+                                    IsEnabled="{Binding CollectionActions.HasOpenCollection}"
+                                    Click="ButtonAddColumn_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Image Source="/Assets/ButtonIcons/addColumn.png" />
+                                    <TextBlock Text="Add" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="buttoRemoveColumn" ToolTip="Remove column"
+                                    IsEnabled="{Binding CollectionActions.CanEditSelectedColumn}"
+                                    Click="RemoveColumnButton_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Image Source="/Assets/ButtonIcons/removeColumn.png" />
+                                    <TextBlock Text="Remove" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="buttoRenameColumn" ToolTip="Rename column"
+                                    IsEnabled="{Binding CollectionActions.CanEditSelectedColumn}"
+                                    Click="RenameColumnButton_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Image Source="/Assets/ButtonIcons/renameColumn.png" />
+                                    <TextBlock Text="Rename" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </GroupBox>
                 </StackPanel>
 
-                <!--Watched films table border-->
-                <GroupBox x:Name="groupBoxFilmList" DockPanel.Dock="Left" MaxWidth="{Binding Width, ElementName=groupBoxQuickActions}"  Margin="0,0,0,30">
-                    <GroupBox.Header>List of watched films data</GroupBox.Header>
-                    <Grid x:Name="grid">
-                        <DataGrid x:Name="filmsGrid" AutoGenerateColumns="False" CanUserAddRows="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" ColumnWidth="Auto" CanUserDeleteRows="False"
-ScrollViewer.CanContentScroll="True"
-ScrollViewer.VerticalScrollBarVisibility="Auto"
-ScrollViewer.HorizontalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AlternatingRowBackground="#FFD6E2FF" AlternationCount="4" CanUserResizeRows="False" SelectionUnit="CellOrRowHeader" />
-                    </Grid>
-                </GroupBox>
-            </DockPanel>
-        </DockPanel>
+                <Border x:Name="SearchPanel" Grid.Column="2" Height="28" Margin="0,0,0,4"
+                        VerticalAlignment="Bottom" Padding="6,0" CornerRadius="3"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Image Source="/Assets/ButtonIcons/search.png"
+                               Stretch="None"
+                               RenderOptions.BitmapScalingMode="NearestNeighbor"
+                               RenderOptions.EdgeMode="Aliased"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
 
-        <!--Version bottom panel-->
-        <DockPanel Background="#FFAFAFAF" DockPanel.Dock="Bottom" VerticalAlignment="Bottom">
-            <StackPanel x:Name="PanelVersion" Orientation="Horizontal" DockPanel.Dock="Left" HorizontalAlignment="Left" VerticalAlignment="Top">
-                <Label x:Name="LabelVersion" Content="{Binding ProgramVersion}" />
-                <Image x:Name="ImageNewVersion" Source="\Assets\ButtonIcons\newVersion.png" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderOptions.EdgeMode="Aliased" Visibility="Collapsed" Margin="0,0,5,0" />
-                <TextBlock x:Name="TextBlockNewVersion" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,5,0"></TextBlock>
+                        <Grid Grid.Column="1" Margin="3,0,0,0">
+                            <TextBox x:Name="searchTextBox"
+                                     AutomationProperties.Name="Search collection data"
+                                     VerticalContentAlignment="Center"
+                                     FontFamily="Segoe UI"
+                                     BorderThickness="0"
+                                     TextChanged="SearchTextBox_TextChanged" />
+                            <TextBlock x:Name="SearchPlaceholderText" Text="Search collection data"
+                                       IsHitTestVisible="False" Foreground="Gray" FontStyle="Italic"
+                                       TextTrimming="CharacterEllipsis" Margin="2,0" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition
+                                                        Binding="{Binding Text, ElementName=searchTextBox}"
+                                                        Value="" />
+                                                    <Condition
+                                                        Binding="{Binding IsKeyboardFocusWithin, ElementName=searchTextBox}"
+                                                        Value="False" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <Button x:Name="clearSearchButton" Grid.Column="2"
+                                ToolTip="Clear search" AutomationProperties.Name="Clear search"
+                                Visibility="Hidden"
+                                BorderThickness="0,0,0,0"
+                                Background="{x:Null}"
+                                Click="searchClearButton_ClearText">
+                            <Image Source="/Assets/ButtonIcons/x.png"
+                                   Stretch="None"
+                                   RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                   RenderOptions.EdgeMode="Aliased" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <DockPanel x:Name="VersionBar" Grid.Row="2" Grid.ColumnSpan="2" Background="#FFAFAFAF">
+            <StackPanel x:Name="PanelVersion"
+                        Orientation="Horizontal"
+                        DockPanel.Dock="Left"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top">
+                <Label x:Name="LabelVersion"
+                       Content="{Binding ProgramVersion}" />
+                <Image x:Name="ImageNewVersion"
+                       Source="\Assets\ButtonIcons\newVersion.png"
+                       Stretch="None"
+                       RenderOptions.BitmapScalingMode="NearestNeighbor"
+                       RenderOptions.EdgeMode="Aliased"
+                       Visibility="Collapsed"
+                       Margin="0,0,5,0" />
+                <TextBlock x:Name="TextBlockNewVersion"
+                           Visibility="Collapsed"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Margin="0,0,5,0">
+                    <Hyperlink Click="ShowProgramUpdates" Foreground="#143D81"
+                               ToolTip="View available releases in Program Settings">
+                        <Run x:Name="UpdateNotification" />
+                    </Hyperlink>
+                </TextBlock>
             </StackPanel>
-            <Label x:Name="LabelAuthor" DockPanel.Dock="Right" Content="{Binding ProgramCopyright}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            <Label x:Name="LabelAuthor"
+                   DockPanel.Dock="Right"
+                   Content="{Binding ProgramCopyright}"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Center" />
         </DockPanel>
     </Grid>
 </Window>

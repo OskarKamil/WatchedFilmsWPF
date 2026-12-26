@@ -1,14 +1,29 @@
 using System.ComponentModel;
-using WatchedFilmsTracker.Source.Models;
+
+namespace WatchedFilmsTracker.Source.ViewModels;
 
 public class MainWindowViewModel : INotifyPropertyChanged
 {
+    private CollectionActionState _collectionActions = new();
     private int _totalFilmsWatched;
 
-    public event PropertyChangedEventHandler? PropertyChanged;
+    public CollectionActionState CollectionActions
+    {
+        get => _collectionActions;
+        internal set
+        {
+            if (_collectionActions == value)
+                return;
 
-    public string ProgramVersion => ProgramInformation.VERSION;
-    public string ProgramCopyright => ProgramInformation.COPYRIGHT;
+            _collectionActions = value;
+            OnPropertyChanged(nameof(CollectionActions));
+        }
+    }
+
+    public string ProgramVersion => ProgramInformation.DisplayVersion;
+    public string InstalledVersion => ProgramInformation.Version;
+    public string ProgramName => ProgramInformation.Name;
+    public string ProgramCopyright => ProgramInformation.Copyright;
 
     public int TotalFilmsWatched
     {
@@ -22,6 +37,8 @@ public class MainWindowViewModel : INotifyPropertyChanged
             }
         }
     }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     protected virtual void OnPropertyChanged(string propertyName)
     {

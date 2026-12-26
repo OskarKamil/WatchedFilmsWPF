@@ -1,0 +1,47 @@
+Release checklist
+
+main tracks the latest stable release. Work on the next version in dev.
+Replace 0.15.0 with the version you are releasing.
+
+Prepare on dev
+
+[ ] Remove -snapshot from Version in WatchedFilmsTracker.csproj.
+[ ] In Rider, run "Publish WFT.exe (libraries embedded)".
+[ ] Open the published EXE, check the version and take screenshots.
+[ ] Save them in docs/screenshots and update README.md and CHANGELOG.md.
+[ ] Commit the version, screenshots and docs together. Example commit message
+    chore(release): prepare version 0.15.0
+
+Merge dev into main
+
+[ ] Commit any remaining changes. Stop if a Git command fails.
+    git switch dev
+    git fetch origin --tags
+
+[ ] Only for 0.15.0, check the two old screenshot and README commits.
+    git log --oneline dev..origin/main
+    If those are the only changes, keep dev's files with this one-time merge.
+    git merge -s ours origin/main -m "Reconcile old screenshot paths"
+
+[ ] Move main to the finished version.
+    git switch main
+    git merge --ff-only origin/main
+    git merge --ff-only dev
+
+Publish and test
+
+[ ] Run the same Rider publish configuration again on main.
+[ ] Zip the new EXE from publish/EmbeddedNativeLibraries/WatchedFilmsTracker.
+    Name the ZIP WatchedFilmsTracker-0.15.0-win-x64.zip.
+[ ] Extract the ZIP elsewhere. Check the version, opening, saving and SQL statistics.
+
+Release on GitHub
+
+[ ] Tag the tested commit on main and push.
+    git tag -a 0.15.0 -m "Watched Films Tracker 0.15.0"
+    git push --atomic origin main dev refs/tags/0.15.0
+
+[ ] Draft a GitHub release. Select the existing 0.15.0 tag and title it 0.15.0.
+[ ] Add the changelog, upgrade warning and x64 .NET 11 Desktop Runtime requirement.
+[ ] Attach the ZIP, mark it latest, publish and check the download.
+[ ] Run git switch dev and set the next version to 0.15.1-snapshot.

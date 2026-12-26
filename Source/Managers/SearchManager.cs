@@ -1,62 +1,40 @@
-﻿using System.Collections.ObjectModel;
-using System.Reflection;
+﻿using System.ComponentModel;
 using System.Windows.Controls;
-using WatchedFilmsTracker.Source.ManagingFilmsFile;
-using WatchedFilmsTracker.Source.Models;
+using System.Windows.Data;
+using WatchedFilmsTracker.Source.ManagingRecords;
 
-namespace WatchedFilmsTracker.Source.Managers
+namespace WatchedFilmsTracker.Source.Managers;
+
+internal static class SearchManager
 {
-    internal class SearchManager
+    public static void ApplyFilter(DataGrid grid, string searchText)
     {
-        private string defaultSearchText;
-        private FilmsTextFile fileManager;
-        private DataGrid filmsGrid;
-        private TextBox searchTextBox;
+        ICollectionView view = CollectionViewSource.GetDefaultView(grid.ItemsSource);
+        string query = searchText.Trim();
+        if (query.Length == 0 && view.Filter == null)
+            return;
 
-        public SearchManager(FilmsTextFile fileManager, TextBox searchTextBox, DataGrid filmsGrid)
+        // WPF cannot change the filter during a row edit.
+        if (!grid.CommitEdit(DataGridEditingUnit.Row, true))
+            return;
+
+        view.Filter = query.Length == 0
+            ? null
+            : item => item is RecordModel record && record.Cells.Any(cell =>
+                cell.Value.Contains(query, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static void RefreshAfterChange(DataGrid grid)
+    {
+        ICollectionView view = CollectionViewSource.GetDefaultView(grid.ItemsSource);
+        if (view.Filter == null)
+            return;
+
+        // Let WPF finish processing collection notifications before rechecking changed cell values.
+        grid.Dispatcher.InvokeAsync(() =>
         {
-            this.fileManager = fileManager;
-            this.searchTextBox = searchTextBox;
-            this.filmsGrid = filmsGrid;
-            defaultSearchText = searchTextBox.Text;
-
-            this.fileManager.AnyChangeHappenedEvent += FileManager_AnyChangeHappenedEvent;
-        }
-
-        public void SearchFilms()
-        {
-            string searchPhrase = searchTextBox.Text.Trim();
-
-            if (string.IsNullOrEmpty(searchPhrase) || searchTextBox.Text == defaultSearchText)
-            {
-                filmsGrid.ItemsSource = fileManager.FilmsObservableList;
-                return;
-            }
-
-            var filteredList = new ObservableCollection<FilmRecord>();
-
-            foreach (var filmRecord in fileManager.FilmsObservableList)
-            {
-                var properties = filmRecord.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance);
-                bool marchFound = properties.Any(property =>
-                {
-                    var value = property.GetValue(filmRecord);
-                    if (property.Name == "WatchDate") // ignored search columns
-                        return false;
-                    return value != null && value.ToString().ToLowerInvariant().Contains(searchPhrase.ToLowerInvariant());
-                });
-                if (marchFound)
-                {
-                    filteredList.Add(filmRecord);
-                }
-            }
-
-            filmsGrid.ItemsSource = filteredList;
-        }
-
-        private void FileManager_AnyChangeHappenedEvent(object sender, EventArgs e)
-        {
-            SearchFilms();
-        }
+            if (view.Filter != null && view is not IEditableCollectionView { IsEditingItem: true })
+                view.Refresh();
+        });
     }
 }
